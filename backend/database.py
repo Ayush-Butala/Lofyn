@@ -1,0 +1,178 @@
+
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+# Store application data outside the backend source files.
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = BASE_DIR / "data"
+DB_PATH = DATA_DIR / "ayushai.db"
+
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def current_time():
+    return datetime.now(timezone.utc).isoformat()
+
+
+@contextmanager
+def get_connection():
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+
+    # Enable foreign-key enforcement for this connection.
+    connection.execute("PRAGMA foreign_keys = ON")
+
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def initialize_db():
+    with get_connection() as connection:
+        connection.executescript("""
+            CREATE TABLE IF NOT EXISTS conversations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL DEFAULT 'New conversation',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                conversation_id INTEGER NOT NULL,
+                role TEXT NOT NULL
+                    CHECK (role IN ('user', 'assistant')),
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+
+                FOREIGN KEY (conversation_id)
+                    REFERENCES conversations(id)
+                    ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS
+                idx_messages_conversation
+            ON messages(conversation_id, id);
+        """)
+
+
+def create_conversation():
+    timestamp = current_time()
+
+    with get_connection() as connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO conversations (title, created_at, updated_at)
+            VALUES (?, ?, ?)
+            """,
+            ("New conversation", timestamp, timestamp)
+        )
+
+        return cursor.lastrowid
+
+
+def add_message(conversation_id, role, content):
+    if role not in ("user", "assistant"):
+        raise ValueError("Role must be 'user' or 'assistant'.")
+
+    timestamp = current_time()
+
+    with get_connection() as connection:
+        conversation = connection.execute(
+            "SELECT id, title FROM conversations WHERE id = ?",
+            (conversation_id,)
+        ).fetchone()
+
+        if conversation is None:
+            raise ValueError("Conversation does not exist.")
+
+        connection.execute(
+            """
+            INSERT INTO messages
+                (conversation_id, role, content, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (conversation_id, role, content, timestamp)
+        )
+
+        # Use the first user message as the conversation title.
+        if role == "user" and conversation["title"] == "New conversation":
+            title = " ".join(content.split())[:60] or "New conversation"
+
+            connection.execute(
+                """
+                UPDATE conversations
+                SET title = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (title, timestamp, conversation_id)
+            )
+        else:
+            connection.execute(
+                """
+                UPDATE conversations
+                SET updated_at = ?
+                WHERE id = ?
+                """,
+                (timestamp, conversation_id)
+            )
+
+
+def get_conversations():
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT id, title, created_at, updated_at
+            FROM conversations
+            ORDER BY updated_at DESC, id DESC
+            """
+        ).fetchall()
+
+        return [dict(row) for row in rows]
+
+
+def get_messages(conversation_id):
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT id, conversation_id, role, content, created_at
+            FROM messages
+            WHERE conversation_id = ?
+            ORDER BY id ASC
+            """,
+            (conversation_id,)
+        ).fetchall()
+
+        return [dict(row) for row in rows]
+
+
+def get_conversation(conversation_id):
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            SELECT id, title, created_at, updated_at
+            FROM conversations
+            WHERE id = ?
+            """,
+            (conversation_id,)
+        ).fetchone()
+
+        return dict(row) if row else None
+
+
+def delete_conversation(conversation_id):
+    with get_connection() as connection:
+        cursor = connection.execute(
+            "DELETE FROM conversations WHERE id = ?",
+            (conversation_id,)
+        )
+
+        return cursor.rowcount > 0

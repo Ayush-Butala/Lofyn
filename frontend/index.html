@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AyushAI — Local Assistant</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-icon">A</div>
+          <div>
+            <h2>AyushAI</h2>
+            <p>Private by design</p>
+          </div>
+        </div>
+
+        <button id="new-chat" class="new-chat">
+          <span>＋</span> New conversation
+        </button>
+
+        <div class="history-section">
+          <p class="history-heading">YOUR CHATS</p>
+          <div id="conversation-list" class="conversation-list"></div>
+        </div>
+
+        <div class="sidebar-bottom">
+          <div class="status-dot"></div>
+          <div class="engine-info">
+            <p class="status-title">Local engine</p>
+            <select id="model-select" aria-label="Choose AI model">
+              <option value="">Loading models...</option>
+            </select>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">YOUR PERSONAL AI</p>
+            <h3>Local Assistant</h3>
+          </div>
+          <span class="local-badge">● Running locally</span>
+        </header>
+
+        <section class="chat-area" id="chat-area">
+          <div class="welcome" id="welcome">
+            <div class="welcome-icon">✳</div>
+            <p class="eyebrow">WELCOME TO AYUSHAI</p>
+            <h1>Your space to<br />think things through.</h1>
+            <p class="welcome-copy">
+              Ask questions, explore ideas, or work through a problem. Your AI
+              runs on this computer.
+            </p>
+
+            <div class="suggestions">
+              <button
+                class="suggestion"
+                data-prompt="Explain machine learning in simple terms."
+              >
+                <span>01</span>
+                Explain machine learning
+                <span class="suggestion-arrow">↗</span>
+              </button>
+              <button
+                class="suggestion"
+                data-prompt="Give me a practical Python project idea for a beginner."
+              >
+                <span>02</span>
+                Find a Python project idea
+                <span class="suggestion-arrow">↗</span>
+              </button>
+              <button
+                class="suggestion"
+                data-prompt="Help me break a difficult problem into smaller steps."
+              >
+                <span>03</span>
+                Break down a problem
+                <span class="suggestion-arrow">↗</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="messages" id="messages"></div>
+        </section>
+
+        <form class="composer" id="chat-form">
+          <textarea
+            id="message-input"
+            placeholder="Message AyushAI..."
+            rows="1"
+            required
+          ></textarea>
+
+          <div class="composer-footer">
+            <p>Enter to send · Shift + Enter for a new line</p>
+            <button type="submit" id="send-button" aria-label="Send message">
+              ↑
+            </button>
+          </div>
+        </form>
+
+        <p class="disclaimer">
+          AI can make mistakes. Verify important information.
+        </p>
+      </main>
+    </div>
+  </body>
+</html>
