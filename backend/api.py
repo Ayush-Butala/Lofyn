@@ -1,3 +1,4 @@
+from backend.document_processor import SUPPORTED_FILE_TYPES
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -181,10 +182,10 @@ def upload_document(
     original_filename = Path(file.filename or "").name
     file_type = Path(original_filename).suffix.lower().lstrip(".")
 
-    if file_type not in ("pdf", "txt"):
+    if file_type not in SUPPORTED_FILE_TYPES:
         raise HTTPException(
             status_code=400,
-            detail="Only PDF and TXT files are supported currently."
+            detail=f"Unsupported file type: .{file_type}"
         )
 
     if not original_filename:

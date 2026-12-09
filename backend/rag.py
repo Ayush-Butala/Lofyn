@@ -1,6 +1,10 @@
 from backend.document_processor import extract_document_text
+from backend.chunker import (
+    split_text_into_chunks,
+    chunk_document
+)
 from pathlib import Path
-
+import time
 import chromadb
 import requests
 import re
@@ -51,85 +55,48 @@ def get_embedding(text):
 
     return response.json()["embeddings"][0]
 
+def get_embeddings(texts, batch_size=16):
+    if batch_size <= 0:
+        raise ValueError("Batch size must be positive.")
 
+    all_embeddings = []
 
+    total_batches = (
+        len(texts) + batch_size - 1
+    ) // batch_size
 
-def split_text_into_chunks(
-    text,
-    chunk_size=1000,
-    chunk_overlap=200
-):
-    text = text.strip()
+    for start in range(0, len(texts), batch_size):
 
-    if not text:
-        return []
+        batch = texts[start:start + batch_size]
 
-    if chunk_overlap >= chunk_size:
-        raise ValueError(
-            "Chunk overlap must be smaller than chunk size."
+        response = requests.post(
+            OLLAMA_EMBED_URL,
+            json={
+                "model": EMBEDDING_MODEL,
+                "input": batch
+            },
+            timeout=180
         )
 
-    # Split text into paragraphs
-    paragraphs = [
-        p.strip()
-        for p in re.split(r"\n\s*\n", text)
-        if p.strip()
-    ]
+        response.raise_for_status()
 
-    # Split oversized paragraphs into sentences
-    sentences = []
+        batch_embeddings = response.json()["embeddings"]
 
-    for paragraph in paragraphs:
-        if len(paragraph) <= chunk_size:
-            sentences.append(paragraph)
-        else:
-            parts = re.split(r"(?<=[.!?])\s+", paragraph)
-            sentences.extend(part.strip() for part in parts if part.strip())
+        if len(batch_embeddings) != len(batch):
+            raise ValueError(
+                "Embedding count does not match input count."
+            )
 
-    chunks = []
-    current_chunk = []
-    current_length = 0
+        all_embeddings.extend(batch_embeddings)
 
-    for sentence in sentences:
-        sentence_length = len(sentence)
+        current_batch = start // batch_size + 1
 
-        if sentence_length > chunk_size:
-            # Handle exceptionally long sentences
-            if current_chunk:
-                chunks.append("\n".join(current_chunk))
-                current_chunk = []
-                current_length = 0
+        print(
+            f"Embedding batch {current_batch}/{total_batches} "
+            f"completed ({len(all_embeddings)}/{len(texts)} chunks)"
+        )
 
-            for start in range(0, sentence_length, chunk_size - chunk_overlap):
-                chunks.append(sentence[start:start + chunk_size].strip())
-
-            continue
-
-        if current_length + sentence_length + 1 <= chunk_size:
-            current_chunk.append(sentence)
-            current_length += sentence_length + 1
-
-        else:
-            chunks.append("\n".join(current_chunk))
-
-            # Keep previous sentences as overlap
-            overlap = []
-            overlap_length = 0
-
-            for previous in reversed(current_chunk):
-                if overlap_length + len(previous) > chunk_overlap:
-                    break
-
-                overlap.insert(0, previous)
-                overlap_length += len(previous)
-
-            current_chunk = overlap + [sentence]
-            current_length = sum(len(item) + 1 for item in current_chunk)
-
-    if current_chunk:
-        chunks.append("\n".join(current_chunk))
-
-    return chunks
+    return all_embeddings
 
 
 def store_document_chunks(
@@ -141,10 +108,10 @@ def store_document_chunks(
     if not chunks:
         raise ValueError("No text chunks to store.")
 
-    embeddings = [
-        get_embedding(chunk)
-        for chunk in chunks
-    ]
+    embeddings = get_embeddings(
+    chunks,
+    batch_size=16
+    )
 
     chunk_ids = [
         f"{document_id}_{index}"
@@ -174,7 +141,7 @@ def retrieve_relevant_chunks(
     question,
     conversation_id,
     n_results=3,
-    distance_threshold=0.9
+    distance_threshold=1.1
 ):
     question_embedding = get_embedding(question)
 
@@ -207,6 +174,14 @@ def retrieve_relevant_chunks(
                 "distance": distance
             })
 
+    print("ACCEPTED CHUNKS:", len(retrieved_chunks))
+
+    for chunk in retrieved_chunks:
+        print("SOURCE:", chunk["filename"])
+        print("DISTANCE:", chunk["distance"])
+        print("PREVIEW:", chunk["text"][:150])
+        print("-" * 40)
+
     return retrieved_chunks
 
 def index_document(
@@ -216,30 +191,58 @@ def index_document(
     conversation_id,
     filename
 ):
-    # Step 1: Extract document text
+    total_start = time.perf_counter()
+
+    # Step 1: Extract text
+    extraction_start = time.perf_counter()
+
     extracted_text = extract_document_text(
         file_path,
         file_type
     )
+
+    extraction_time = time.perf_counter() - extraction_start
 
     if not extracted_text.strip():
         raise ValueError(
             "No readable text found in this document."
         )
 
-    # Step 2: Split extracted text into chunks
-    chunks = split_text_into_chunks(extracted_text)
+    # Step 2: Create chunks
+    chunking_start = time.perf_counter()
+
+    chunks = chunk_document(
+    extracted_text,
+    file_type
+    )
+
+    chunking_time = time.perf_counter() - chunking_start
 
     if not chunks:
         raise ValueError("Document produced no text chunks.")
 
-    # Step 3: Generate embeddings and store chunks
+    # Step 3: Generate and store embeddings
+    indexing_start = time.perf_counter()
+
     stored_count = store_document_chunks(
         document_id=document_id,
         conversation_id=conversation_id,
         filename=filename,
         chunks=chunks
     )
+
+    indexing_time = time.perf_counter() - indexing_start
+    total_time = time.perf_counter() - total_start
+
+    print("\n--- INDEXING PERFORMANCE ---")
+    print(f"File: {filename}")
+    print(f"Characters: {len(extracted_text)}")
+    print(f"Chunks: {stored_count}")
+    print(f"Extraction: {extraction_time:.2f}s")
+    print(f"Chunking: {chunking_time:.2f}s")
+    print(f"Embedding and storage: {indexing_time:.2f}s")
+    print(f"Total time: {total_time:.2f}s")
+    print("----------------------------\n")
 
     return {
         "document_id": document_id,
@@ -252,11 +255,6 @@ def delete_document_vectors(document_id):
     document_collection.delete(
         where={"document_id": document_id}
     )
-
-
-
-
-
 
 if __name__ == "__main__":
 
