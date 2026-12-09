@@ -71,7 +71,7 @@ def select_context_messages(messages: list[dict]) -> list[dict]:
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=20000)
     conversation_id: int | None = None
-
+    model: str | None = None
 
 class ChatResponse(BaseModel):
     response: str
@@ -92,6 +92,31 @@ def home():
 def health():
     return {"status": "ok"}
 
+@app.get("/api/models")
+def list_models():
+    try:
+        result = requests.get(
+            "http://localhost:11434/api/tags",
+            timeout=10
+        )
+        result.raise_for_status()
+        data = result.json()
+
+        return {
+            "models": [
+                {
+                    "name": model["name"],
+                    "size": model["size"]
+                }
+                for model in data.get("models", [])
+            ]
+        }
+
+    except requests.RequestException as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Could not retrieve Ollama models: {error}"
+        )
 
 @app.get("/api/conversations")
 def list_conversations():
@@ -166,8 +191,34 @@ def chat(request: ChatRequest):
     history = get_messages(conversation_id)
     recent_messages = select_context_messages(history)
 
+    selected_model = request.model or MODEL_NAME
+
+    try:
+        models_response = requests.get(
+            "http://localhost:11434/api/tags",
+            timeout=10
+        )
+        models_response.raise_for_status()
+
+        available_models = {
+            model["name"]
+            for model in models_response.json().get("models", [])
+        }
+
+    except requests.RequestException as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Could not retrieve Ollama models: {error}"
+        )
+
+    if selected_model not in available_models:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Model '{selected_model}' is not installed in Ollama."
+        )
+
     payload = {
-        "model": MODEL_NAME,
+        "model": selected_model,
         "messages": [
             {
                 "role": item["role"],

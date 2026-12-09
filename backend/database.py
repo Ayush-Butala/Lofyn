@@ -61,6 +61,24 @@ def initialize_db():
             CREATE INDEX IF NOT EXISTS
                 idx_messages_conversation
             ON messages(conversation_id, id);
+
+            CREATE TABLE IF NOT EXISTS documents (
+                id TEXT PRIMARY KEY,
+                conversation_id INTEGER NOT NULL,
+                filename TEXT NOT NULL,
+                stored_path TEXT NOT NULL,
+                file_type TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'uploading',
+                created_at TEXT NOT NULL,
+
+                FOREIGN KEY (conversation_id)
+                    REFERENCES conversations(id)
+                    ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS
+                idx_documents_conversation
+            ON documents(conversation_id);
         """)
 
 
@@ -173,6 +191,96 @@ def delete_conversation(conversation_id):
         cursor = connection.execute(
             "DELETE FROM conversations WHERE id = ?",
             (conversation_id,)
+        )
+
+        return cursor.rowcount > 0
+
+def add_document(
+    document_id,
+    conversation_id,
+    filename,
+    stored_path,
+    file_type,
+    status="uploading"
+):
+    timestamp = current_time()
+
+    with get_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO documents (
+                id,
+                conversation_id,
+                filename,
+                stored_path,
+                file_type,
+                status,
+                created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                document_id,
+                conversation_id,
+                filename,
+                stored_path,
+                file_type,
+                status,
+                timestamp
+            )
+        )
+
+
+def get_documents(conversation_id):
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT id, conversation_id, filename,
+                   stored_path, file_type, status, created_at
+            FROM documents
+            WHERE conversation_id = ?
+            ORDER BY created_at ASC
+            """,
+            (conversation_id,)
+        ).fetchall()
+
+        return [dict(row) for row in rows]
+
+
+def get_document(document_id):
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            SELECT id, conversation_id, filename,
+                   stored_path, file_type, status, created_at
+            FROM documents
+            WHERE id = ?
+            """,
+            (document_id,)
+        ).fetchone()
+
+        return dict(row) if row else None
+
+
+def update_document_status(document_id, status):
+    with get_connection() as connection:
+        cursor = connection.execute(
+            """
+            UPDATE documents
+            SET status = ?
+            WHERE id = ?
+            """,
+            (status, document_id)
+        )
+
+        return cursor.rowcount > 0
+
+
+def delete_document_record(document_id):
+    with get_connection() as connection:
+        cursor = connection.execute(
+            "DELETE FROM documents WHERE id = ?",
+            (document_id,)
         )
 
         return cursor.rowcount > 0
