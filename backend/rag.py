@@ -103,14 +103,16 @@ def store_document_chunks(
     document_id,
     conversation_id,
     filename,
-    chunks
+    chunks,
+    folder_id=None,
+    relative_path=None
 ):
     if not chunks:
         raise ValueError("No text chunks to store.")
 
     embeddings = get_embeddings(
-    chunks,
-    batch_size=16
+        chunks,
+        batch_size=16
     )
 
     chunk_ids = [
@@ -118,15 +120,24 @@ def store_document_chunks(
         for index in range(len(chunks))
     ]
 
-    metadatas = [
-        {
+    metadatas = []
+
+    for index in range(len(chunks)):
+
+        metadata = {
             "document_id": document_id,
             "conversation_id": conversation_id,
             "filename": filename,
             "chunk_index": index
         }
-        for index in range(len(chunks))
-    ]
+
+        if folder_id is not None:
+            metadata["folder_id"] = folder_id
+
+        if relative_path is not None:
+            metadata["relative_path"] = relative_path
+
+        metadatas.append(metadata)
 
     document_collection.upsert(
         ids=chunk_ids,
@@ -141,16 +152,28 @@ def retrieve_relevant_chunks(
     question,
     conversation_id,
     n_results=3,
-    distance_threshold=1.1
+    distance_threshold=1.1,
+    folder_id=None
 ):
     question_embedding = get_embedding(question)
+
+    where_filter = {
+        "conversation_id": conversation_id
+    }
+
+    # Restrict retrieval to a specific folder when requested.
+    if folder_id is not None:
+        where_filter = {
+            "$and": [
+                {"conversation_id": conversation_id},
+                {"folder_id": folder_id}
+            ]
+        }
 
     results = document_collection.query(
         query_embeddings=[question_embedding],
         n_results=n_results,
-        where={
-            "conversation_id": conversation_id
-        }
+        where=where_filter
     )
 
     print("RAW DISTANCES:", results["distances"])
@@ -158,6 +181,7 @@ def retrieve_relevant_chunks(
     retrieved_chunks = []
 
     if results["documents"] and results["documents"][0]:
+
         for document, metadata, distance in zip(
             results["documents"][0],
             results["metadatas"][0],
@@ -171,13 +195,22 @@ def retrieve_relevant_chunks(
                 "text": document,
                 "filename": metadata["filename"],
                 "document_id": metadata["document_id"],
+                "chunk_index": metadata.get("chunk_index"),
+                "folder_id": metadata.get("folder_id"),
+                "relative_path": metadata.get("relative_path"),
                 "distance": distance
             })
 
     print("ACCEPTED CHUNKS:", len(retrieved_chunks))
 
     for chunk in retrieved_chunks:
-        print("SOURCE:", chunk["filename"])
+
+        source = (
+            chunk["relative_path"]
+            or chunk["filename"]
+        )
+
+        print("SOURCE:", source)
         print("DISTANCE:", chunk["distance"])
         print("PREVIEW:", chunk["text"][:150])
         print("-" * 40)
@@ -189,7 +222,9 @@ def index_document(
     file_type,
     document_id,
     conversation_id,
-    filename
+    filename,
+    folder_id=None,
+    relative_path=None
 ):
     total_start = time.perf_counter()
 
@@ -225,10 +260,12 @@ def index_document(
     indexing_start = time.perf_counter()
 
     stored_count = store_document_chunks(
-        document_id=document_id,
-        conversation_id=conversation_id,
-        filename=filename,
-        chunks=chunks
+    document_id=document_id,
+    conversation_id=conversation_id,
+    filename=filename,
+    chunks=chunks,
+    folder_id=folder_id,
+    relative_path=relative_path
     )
 
     indexing_time = time.perf_counter() - indexing_start

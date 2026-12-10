@@ -1,4 +1,3 @@
-
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -62,6 +61,22 @@ def initialize_db():
                 idx_messages_conversation
             ON messages(conversation_id, id);
 
+            CREATE TABLE IF NOT EXISTS folders (
+            id TEXT PRIMARY KEY,
+            conversation_id INTEGER NOT NULL,
+            folder_name TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'uploading',
+            created_at TEXT NOT NULL,
+
+            FOREIGN KEY (conversation_id)
+            REFERENCES conversations(id)
+            ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS
+            idx_folders_conversation
+            ON folders(conversation_id);
+
             CREATE TABLE IF NOT EXISTS documents (
                 id TEXT PRIMARY KEY,
                 conversation_id INTEGER NOT NULL,
@@ -79,6 +94,36 @@ def initialize_db():
             CREATE INDEX IF NOT EXISTS
                 idx_documents_conversation
             ON documents(conversation_id);
+        """)
+        # Check the existing documents table structure.
+        columns = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(documents)"
+            ).fetchall()
+        }
+
+        # Add folder association if it does not exist.
+        if "folder_id" not in columns:
+            connection.execute("""
+                ALTER TABLE documents
+                ADD COLUMN folder_id TEXT
+                REFERENCES folders(id)
+                ON DELETE CASCADE
+            """)
+
+        # Preserve the original file location within a folder.
+        if "relative_path" not in columns:
+            connection.execute("""
+                ALTER TABLE documents
+                ADD COLUMN relative_path TEXT
+            """)
+
+        # Improve folder-based document lookups.
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS
+                idx_documents_folder
+            ON documents(folder_id)
         """)
 
 
@@ -201,11 +246,43 @@ def add_document(
     filename,
     stored_path,
     file_type,
-    status="uploading"
+    status="uploading",
+    folder_id=None,
+    relative_path=None
 ):
     timestamp = current_time()
 
     with get_connection() as connection:
+
+        # Validate folder association.
+        if folder_id is not None:
+            folder = connection.execute(
+                """
+                SELECT conversation_id
+                FROM folders
+                WHERE id = ?
+                """,
+                (folder_id,)
+            ).fetchone()
+
+            if folder is None:
+                raise ValueError("Folder does not exist.")
+
+            if folder["conversation_id"] != conversation_id:
+                raise ValueError(
+                    "Folder belongs to a different conversation."
+                )
+
+            if not relative_path or not relative_path.strip():
+                raise ValueError(
+                    "Folder documents require a relative path."
+                )
+
+        elif relative_path is not None:
+            raise ValueError(
+                "Relative path requires a folder association."
+            )
+
         connection.execute(
             """
             INSERT INTO documents (
@@ -215,9 +292,11 @@ def add_document(
                 stored_path,
                 file_type,
                 status,
-                created_at
+                created_at,
+                folder_id,
+                relative_path
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 document_id,
@@ -226,7 +305,9 @@ def add_document(
                 stored_path,
                 file_type,
                 status,
-                timestamp
+                timestamp,
+                folder_id,
+                relative_path
             )
         )
 
@@ -236,7 +317,8 @@ def get_documents(conversation_id):
         rows = connection.execute(
             """
             SELECT id, conversation_id, filename,
-                   stored_path, file_type, status, created_at
+                stored_path, file_type, status, created_at,
+                folder_id, relative_path
             FROM documents
             WHERE conversation_id = ?
             ORDER BY created_at ASC
@@ -252,7 +334,8 @@ def get_document(document_id):
         row = connection.execute(
             """
             SELECT id, conversation_id, filename,
-                   stored_path, file_type, status, created_at
+                stored_path, file_type, status, created_at,
+                folder_id, relative_path
             FROM documents
             WHERE id = ?
             """,
@@ -284,3 +367,102 @@ def delete_document_record(document_id):
         )
 
         return cursor.rowcount > 0
+
+def add_folder(
+    folder_id,
+    conversation_id,
+    folder_name,
+    status="uploading"
+):
+    timestamp = current_time()
+
+    with get_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO folders (
+                id,
+                conversation_id,
+                folder_name,
+                status,
+                created_at
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                folder_id,
+                conversation_id,
+                folder_name,
+                status,
+                timestamp
+            )
+        )
+
+def get_folders(conversation_id):
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT id, conversation_id, folder_name,
+                   status, created_at
+            FROM folders
+            WHERE conversation_id = ?
+            ORDER BY created_at ASC
+            """,
+            (conversation_id,)
+        ).fetchall()
+
+        return [dict(row) for row in rows]
+
+def get_folder(folder_id):
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            SELECT id, conversation_id, folder_name,
+                   status, created_at
+            FROM folders
+            WHERE id = ?
+            """,
+            (folder_id,)
+        ).fetchone()
+
+        return dict(row) if row else None
+
+def update_folder_status(folder_id, status):
+    with get_connection() as connection:
+        cursor = connection.execute(
+            """
+            UPDATE folders
+            SET status = ?
+            WHERE id = ?
+            """,
+            (status, folder_id)
+        )
+
+        return cursor.rowcount > 0
+
+def delete_folder_record(folder_id):
+    with get_connection() as connection:
+        cursor = connection.execute(
+            """
+            DELETE FROM folders
+            WHERE id = ?
+            """,
+            (folder_id,)
+        )
+
+        return cursor.rowcount > 0
+
+def get_folder_documents(folder_id):
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT id, conversation_id, filename,
+                   stored_path, file_type, status,
+                   created_at, folder_id, relative_path
+            FROM documents
+            WHERE folder_id = ?
+            ORDER BY relative_path ASC
+            """,
+            (folder_id,)
+        ).fetchall()
+
+        return [dict(row) for row in rows]
