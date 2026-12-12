@@ -15,8 +15,19 @@ from backend.context_formatter import (
     format_document_context,
     format_source_availability,
 )
+
 from backend.source_validator import (
     validate_section_references
+)
+
+from backend.query_router import (
+    QueryType,
+    route_query,
+    is_structure_query,
+    is_follow_up_query,
+    has_ambiguous_file_reference,
+    is_full_document_query,
+    is_multi_document_query,
 )
 
 from backend.database import (
@@ -140,42 +151,6 @@ def select_context_messages(messages: list[dict]) -> list[dict]:
     # Restore chronological order for the model.
     selected.reverse()
     return selected
-
-def is_structure_query(message: str) -> bool:
-
-    normalized_message = " ".join(
-        message.lower().strip().split()
-    ).rstrip("?.!")
-
-    structure_queries = {
-        "show me the complete directory structure of this project",
-        "show me the directory structure",
-        "show me the project structure",
-        "show me the folder structure",
-        "show the directory structure",
-        "show the project structure",
-        "show the folder structure",
-        "show project structure",
-        "show directory structure",
-        "show folder structure",
-        "show file tree",
-        "show directory tree",
-        "project structure",
-        "directory structure",
-        "folder structure",
-        "list all files",
-        "list all files in this project",
-        "list all files in this folder",
-        "what is the project structure",
-        "what is the directory structure",
-        "what is the folder structure",
-        "display the project structure",
-        "display the folder structure",
-        "show me the file tree",
-        "show me the directory tree"
-    }
-
-    return normalized_message in structure_queries
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=20000)
@@ -866,6 +841,40 @@ def chat(request: ChatRequest):
             detail="Conversation not found."
         )
 
+    # Retrieve successfully indexed documents.
+    ready_documents = [
+        document
+        for document in get_documents(conversation_id)
+        if document["status"] == "ready"
+    ]
+
+    if request.folder_id is not None:
+        ready_documents = [
+            document
+            for document in ready_documents
+            if document.get("folder_id") == request.folder_id
+        ]
+
+    ready_document_ids = [
+        document["id"]
+        for document in ready_documents
+    ]
+
+    # Classify before saving the current message.
+    previous_history = get_messages(conversation_id)
+    available_folders = [
+        folder for folder in get_folders(conversation_id)
+        if folder["status"] in {"ready", "partial"}
+        and (request.folder_id is None or folder["id"] == request.folder_id)
+    ]
+    query_route = route_query(
+        message=message,
+        documents=ready_documents,
+        has_folder=bool(available_folders),
+        has_history=bool(previous_history),
+    )
+    print("QUERY ROUTE:", query_route.value)
+
     # Save the user's message before requesting an answer.
     try:
         add_message(conversation_id, "user", message)
@@ -877,10 +886,49 @@ def chat(request: ChatRequest):
         )
 
     # -----------------------------------------------------
+    # CLARIFICATION RESPONSE
+    # -----------------------------------------------------
+    if query_route == QueryType.CLARIFICATION:
+        clarification = None
+        available_paths = "\n".join(
+            "- " + (doc.get("relative_path") or doc["filename"])
+            for doc in ready_documents
+        )
+        if has_ambiguous_file_reference(message, ready_documents):
+            clarification = (
+                "Multiple documents match your request. Please specify "
+                "the exact file path.\n\nAvailable files:\n" + available_paths
+            )
+        elif is_structure_query(message):
+            clarification = "No indexed project folder is available. Please upload a folder first."
+        elif is_follow_up_query(message):
+            if not previous_history:
+                clarification = "Could you provide more context about your request?"
+            else:
+                query_route = (
+                    QueryType.HYBRID_RETRIEVAL if ready_documents
+                    else QueryType.GENERAL_CHAT
+                )
+                print("FOLLOW-UP FALLBACK:", query_route.value)
+        elif is_multi_document_query(message, ready_documents):
+            clarification = "This request requires multiple documents. Please upload the required documents or select the appropriate folder."
+        elif not ready_documents:
+            clarification = "No indexed documents are available for this request. Please upload a document or folder first."
+        elif is_full_document_query(message, ready_documents):
+            clarification = "Please specify which document to process.\n\nAvailable documents:\n" + available_paths
+        else:
+            clarification = "Could you clarify your request?"
+
+        if clarification is not None:
+            print("RETRIEVAL MODE: clarification")
+            add_message(conversation_id, "assistant", clarification)
+            return ChatResponse(response=clarification, conversation_id=conversation_id)
+
+    # -----------------------------------------------------
     # DIRECT PROJECT STRUCTURE RESPONSE
     # -----------------------------------------------------
 
-    if is_structure_query(message):
+    if query_route == QueryType.PROJECT_STRUCTURE:
 
         print("RETRIEVAL MODE: direct_structure")
 
@@ -941,6 +989,10 @@ def chat(request: ChatRequest):
                 conversation_id=conversation_id
             )
 
+        answer = "No successfully indexed files are available in the selected folder scope."
+        add_message(conversation_id, "assistant", answer)
+        return ChatResponse(response=answer, conversation_id=conversation_id)
+
     # Retrieve recent messages for conversational context.
     history = get_messages(conversation_id)
     recent_messages = select_context_messages(history)
@@ -949,89 +1001,73 @@ def chat(request: ChatRequest):
     # RAG: RETRIEVE RELEVANT DOCUMENT CHUNKS
     # -----------------------------------------------------
 
-    # Retrieve successfully indexed documents.
-    ready_documents = [
-        document
-        for document in get_documents(conversation_id)
-        if document["status"] == "ready"
-    ]
-
-    if request.folder_id is not None:
-
-        ready_documents = [
-            document
-            for document in ready_documents
-            if document.get("folder_id") == request.folder_id
-        ]
-
-    ready_document_ids = [
-        document["id"]
-        for document in ready_documents
-    ]
+    if query_route in {QueryType.FULL_DOCUMENT, QueryType.MULTI_DOCUMENT}:
+        print("ROUTING FALLBACK:", query_route.value, "-> existing retrieval pipeline")
 
     retrieved_chunks = []
     retrieval_warnings = []
     retrieval_mode = "none"
 
-    try:
+    if query_route != QueryType.GENERAL_CHAT:
+        try:
 
-        exact_result = resolve_exact_retrieval(
-            question=message,
-            conversation_id=conversation_id,
-            documents=ready_documents,
-            folder_id=request.folder_id
-        )
-
-        if exact_result["handled"]:
-
-            retrieval_mode = "exact"
-
-            retrieval_warnings = exact_result["warnings"]
-
-            # Return clarification or unavailable-content
-            # messages without calling the LLM.
-            if exact_result["message"] is not None:
-
-                response_text = exact_result["message"]
-
-                if retrieval_warnings:
-
-                    response_text += (
-                        "\n\n" +
-                        "\n".join(retrieval_warnings)
-                    )
-
-                add_message(
-                    conversation_id,
-                    "assistant",
-                    response_text
-                )
-
-                return ChatResponse(
-                    response=response_text,
-                    conversation_id=conversation_id
-                )
-
-            retrieved_chunks = exact_result["chunks"]
-
-        elif ready_document_ids:
-
-            retrieval_mode = "hybrid"
-
-            retrieved_chunks = retrieve_hybrid_chunks(
+            exact_result = resolve_exact_retrieval(
                 question=message,
                 conversation_id=conversation_id,
-                folder_id=request.folder_id,
-                allowed_document_ids=ready_document_ids,
-                n_results=6 if request.folder_id else 3
+                documents=ready_documents,
+                folder_id=request.folder_id
             )
 
-    except Exception as error:
+            if exact_result["handled"]:
 
-        raise HTTPException(
-            status_code=502,
-            detail=f"Could not retrieve document context: {error}"
-        )
+                retrieval_mode = "exact"
+
+                retrieval_warnings = exact_result["warnings"]
+
+                # Return clarification or unavailable-content
+                # messages without calling the LLM.
+                if exact_result["message"] is not None:
+
+                    response_text = exact_result["message"]
+
+                    if retrieval_warnings:
+
+                        response_text += (
+                            "\n\n" +
+                            "\n".join(retrieval_warnings)
+                        )
+
+                    add_message(
+                        conversation_id,
+                        "assistant",
+                        response_text
+                    )
+
+                    return ChatResponse(
+                        response=response_text,
+                        conversation_id=conversation_id
+                    )
+
+                retrieved_chunks = exact_result["chunks"]
+
+            elif ready_document_ids:
+
+                retrieval_mode = "hybrid"
+
+                retrieved_chunks = retrieve_hybrid_chunks(
+                    question=message,
+                    conversation_id=conversation_id,
+                    folder_id=request.folder_id,
+                    allowed_document_ids=ready_document_ids,
+                    n_results=6 if request.folder_id else 3
+                )
+
+        except Exception as error:
+
+            raise HTTPException(
+                status_code=502,
+                detail=f"Could not retrieve document context: {error}"
+            )
 
     print("RETRIEVAL MODE:", retrieval_mode)
     print("RETRIEVED CHUNKS:", len(retrieved_chunks))
@@ -1083,7 +1119,7 @@ def chat(request: ChatRequest):
         if chunk.get("folder_id") is not None
     }
 
-    if request.folder_id is not None:
+    if request.folder_id is not None and query_route != QueryType.GENERAL_CHAT:
         relevant_folder_ids.add(request.folder_id)
 
     project_structures = []
@@ -1433,6 +1469,9 @@ def chat(request: ChatRequest):
                 for warning in retrieval_warnings
             )
         )
+
+    if query_route in {QueryType.FULL_DOCUMENT, QueryType.MULTI_DOCUMENT}:
+        answer += ("\n\n**Processing notice:** This response uses the existing retrieval pipeline; complete document analysis is not yet supported.")
 
     # Save the assistant's response too.
     add_message(conversation_id, "assistant", answer)
