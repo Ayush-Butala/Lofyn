@@ -30,6 +30,9 @@ from backend.query_router import (
     is_multi_document_query,
 )
 
+from backend.full_document import resolve_full_document, load_full_document
+from backend.document_analyzer import analyze_document
+
 from backend.database import (
     initialize_db,
     create_conversation,
@@ -162,6 +165,37 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     response: str
     conversation_id: int
+    analysis: dict | None = None
+
+
+def validate_selected_model(request: ChatRequest) -> str:
+    selected_model = request.model or MODEL_NAME
+
+    try:
+        models_response = requests.get(
+            "http://localhost:11434/api/tags",
+            timeout=10
+        )
+        models_response.raise_for_status()
+
+        available_models = {
+            model["name"]
+            for model in models_response.json().get("models", [])
+        }
+
+    except requests.RequestException as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Could not retrieve Ollama models: {error}"
+        )
+
+    if selected_model not in available_models:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Model '{selected_model}' is not installed in Ollama."
+        )
+
+    return selected_model
 
 
 @app.on_event("startup")
@@ -915,7 +949,15 @@ def chat(request: ChatRequest):
         elif not ready_documents:
             clarification = "No indexed documents are available for this request. Please upload a document or folder first."
         elif is_full_document_query(message, ready_documents):
-            clarification = "Please specify which document to process.\n\nAvailable documents:\n" + available_paths
+            selection = resolve_full_document(
+                question=message,
+                documents=ready_documents,
+                folder_id=request.folder_id,
+            )
+            if selection["document"] is not None:
+                query_route = QueryType.FULL_DOCUMENT
+            else:
+                clarification = selection["message"]
         else:
             clarification = "Could you clarify your request?"
 
@@ -993,6 +1035,78 @@ def chat(request: ChatRequest):
         add_message(conversation_id, "assistant", answer)
         return ChatResponse(response=answer, conversation_id=conversation_id)
 
+    # -----------------------------------------------------
+    # FULL DOCUMENT ANALYSIS
+    # -----------------------------------------------------
+    if query_route == QueryType.FULL_DOCUMENT:
+        selection = resolve_full_document(
+            question=message,
+            documents=ready_documents,
+            folder_id=request.folder_id,
+        )
+        if selection["document"] is None:
+            answer = selection["message"] or "Please specify a document."
+            add_message(conversation_id, "assistant", answer)
+            return ChatResponse(response=answer, conversation_id=conversation_id)
+
+        selected_model = validate_selected_model(request)
+        try:
+            document = load_full_document(selection["document"])
+        except FileNotFoundError:
+            raise HTTPException(status_code=404, detail="The stored document is missing. Please upload it again.")
+        except ValueError:
+            raise HTTPException(status_code=422, detail="The document has no usable extractable text or is not ready.")
+        except Exception as error:
+            print("DOCUMENT EXTRACTION FAILED:", type(error).__name__)
+            raise HTTPException(status_code=500, detail="Could not extract the document text.")
+
+        try:
+            result = analyze_document(
+                question=message,
+                document=document,
+                model=selected_model,
+            )
+        except requests.Timeout:
+            raise HTTPException(status_code=504, detail="Document analysis timed out. Try a smaller document or faster model.")
+        except requests.RequestException:
+            raise HTTPException(status_code=502, detail="Could not communicate with Ollama during document analysis.")
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Document analysis could not fit the available context or received invalid input.")
+        except RuntimeError:
+            raise HTTPException(status_code=502, detail="Document analysis could not finish reliably. Try a smaller document or another model.")
+        except Exception as error:
+            print("DOCUMENT ANALYSIS FAILED:", type(error).__name__)
+            raise HTTPException(status_code=500, detail="Document analysis failed.")
+
+        answer = result["answer"]
+        coverage = result["coverage"]
+        if coverage["warnings"]:
+            answer += "\n\n**Analysis notice:**\n" + "\n".join(
+                f"- {warning}" for warning in coverage["warnings"]
+            )
+
+        analysis = {
+            "analysis_mode": result["analysis_mode"],
+            "document_id": document["document_id"],
+            "filename": document["filename"],
+            "relative_path": document.get("relative_path"),
+            "coverage": coverage,
+            "total_model_calls": result["total_model_calls"],
+            "total_input_tokens": result["total_input_tokens"],
+            "total_output_tokens": result["total_output_tokens"],
+            "total_duration_seconds": result["total_duration_seconds"],
+            "retried_batches": result.get("retried_batches", 0),
+            "recovered_batches": result.get("recovered_batches", 0),
+        }
+        print("RETRIEVAL MODE:", result["analysis_mode"])
+        print("DOCUMENT COVERAGE:", coverage)
+        add_message(conversation_id, "assistant", answer)
+        return ChatResponse(
+            response=answer,
+            conversation_id=conversation_id,
+            analysis=analysis,
+        )
+
     # Retrieve recent messages for conversational context.
     history = get_messages(conversation_id)
     recent_messages = select_context_messages(history)
@@ -1001,7 +1115,7 @@ def chat(request: ChatRequest):
     # RAG: RETRIEVE RELEVANT DOCUMENT CHUNKS
     # -----------------------------------------------------
 
-    if query_route in {QueryType.FULL_DOCUMENT, QueryType.MULTI_DOCUMENT}:
+    if query_route == QueryType.MULTI_DOCUMENT:
         print("ROUTING FALLBACK:", query_route.value, "-> existing retrieval pipeline")
 
     retrieved_chunks = []
@@ -1157,31 +1271,7 @@ def chat(request: ChatRequest):
     # CHECK SELECTED OLLAMA MODEL
     # -----------------------------------------------------
 
-    selected_model = request.model or MODEL_NAME
-
-    try:
-        models_response = requests.get(
-            "http://localhost:11434/api/tags",
-            timeout=10
-        )
-        models_response.raise_for_status()
-
-        available_models = {
-            model["name"]
-            for model in models_response.json().get("models", [])
-        }
-
-    except requests.RequestException as error:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Could not retrieve Ollama models: {error}"
-        )
-
-    if selected_model not in available_models:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Model '{selected_model}' is not installed in Ollama."
-        )
+    selected_model = validate_selected_model(request)
 
     # -----------------------------------------------------
     # BUILD MODEL MESSAGES
@@ -1470,8 +1560,8 @@ def chat(request: ChatRequest):
             )
         )
 
-    if query_route in {QueryType.FULL_DOCUMENT, QueryType.MULTI_DOCUMENT}:
-        answer += ("\n\n**Processing notice:** This response uses the existing retrieval pipeline; complete document analysis is not yet supported.")
+    if query_route == QueryType.MULTI_DOCUMENT:
+        answer += ("\n\n**Processing notice:** This response uses the existing retrieval pipeline; complete multi-document analysis is not yet supported.")
 
     # Save the assistant's response too.
     add_message(conversation_id, "assistant", answer)

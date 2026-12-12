@@ -16,3 +16,5 @@ models/
 
 # IDE
 .vscode/
+
+retrieval_comparison.txt
