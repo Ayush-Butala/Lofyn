@@ -197,6 +197,10 @@ def is_multi_document_query(
 ) -> bool:
     """Detect requests involving multiple documents."""
 
+    # Structure-only requests do not require document analysis.
+    if is_structure_query(message):
+        return False
+
     normalized = normalize_query(message)
 
     file_references = detect_file_references(
@@ -209,41 +213,108 @@ def is_multi_document_query(
         for reference in file_references
     }
 
-    # Detect explicit references to multiple documents.
+    # Explicit references to multiple documents.
     multiple_scope = re.search(
         r"\b(?:all|both|multiple|several|these|those|"
-        r"two|three|four|uploaded)\b"
-        r"(?:\s+\w+){0,3}\s+"
+        r"two|three|four|five|six|seven|eight|nine|ten|"
+        r"uploaded|\d+)\b"
+        r"(?:\s+[\w-]+){0,3}\s+"
         r"(?:documents|files|pdfs|reports|papers|"
-        r"presentations|notebooks|spreadsheets)\b",
+        r"presentations|notebooks|spreadsheets|"
+        r"pyqs|question papers|slides|csvs)\b",
         normalized
     )
 
-    # Detect comparison-related operations.
+    # Requests spanning a collection of documents.
+    cross_document_scope = re.search(
+        r"\b(?:across|between|among|from|throughout)"
+        r"\s+(?:(?:all|both|the|these|those|uploaded)\s+)*"
+        r"(?:documents|files|pdfs|reports|papers|"
+        r"presentations|notebooks|spreadsheets|"
+        r"pyqs|question papers)\b",
+        normalized
+    )
+
+    # Comparison and common-information operations.
     comparison_operation = re.search(
         r"\b(?:compare|comparison|contrast|differences|"
-        r"similarities|common|overlap|versus|vs)\b",
+        r"similarities|common|overlap|versus|vs|"
+        r"repeated|recurring|shared|frequent)\b",
         normalized
     )
 
-    # Detect operations involving combined information.
+    # Combined analysis and information extraction.
     synthesis_operation = re.search(
-        r"\b(?:combine|merge|consolidate|synthesize|"
-        r"summarize|summarise|analyze|analyse|"
-        r"review|explain|extract|identify|find)\b",
+        r"\b(?:combine|combined|merge|consolidate|"
+        r"consolidated|synthesize|synthesise|"
+        r"summarize|summarise|summary|analyze|analyse|"
+        r"review|explain|extract|identify|find|"
+        r"describe|create|prepare|generate|study|"
+        r"list|overview)\b",
         normalized
     )
 
-    # Multiple explicitly named documents.
+    # Cross-file relationships and project architecture.
+    relationship_operation = re.search(
+        r"\b(?:relationships?|dependencies|"
+        r"interactions?|architecture|"
+        r"work together|connect together|"
+        r"interact with each other|"
+        r"depend on each other|"
+        r"related to each other|"
+        r"data flow|function calls|"
+        r"communicate with each other)\b",
+        normalized
+    )
+
+    # References to a project or folder.
+    folder_scope = re.search(
+        r"\b(?:this|the|my|entire|whole|complete|"
+        r"uploaded|selected)\s+"
+        r"(?:project|folder|directory|codebase)\b",
+        normalized
+    )
+
+    plural_file_scope = re.search(
+        r"\b(?:files|documents|modules|components|"
+        r"scripts|source files)\b",
+        normalized
+    )
+
+    has_operation = bool(
+        comparison_operation
+        or synthesis_operation
+        or relationship_operation
+    )
+
+    # Explicitly named multiple files.
     if len(referenced_documents) >= 2:
+        return has_operation
 
-        if comparison_operation or synthesis_operation:
-            return True
+    # Preserve exact retrieval for single-document
+    # page, slide and notebook cell requests.
+    if detect_section_references(message):
+        return False
 
-    # Explicit collective document references.
-    if multiple_scope:
+    # Explicit collective or cross-document scope.
+    if multiple_scope or cross_document_scope:
+        return has_operation
 
-        if comparison_operation or synthesis_operation:
+    # Relationships across project files.
+    if relationship_operation and (
+        folder_scope or plural_file_scope
+    ):
+        return True
+
+    # Comprehensive project or folder analysis.
+    if folder_scope and synthesis_operation:
+
+        if re.search(
+            r"\b(?:entire|whole|complete|full|"
+            r"all|summarize|summarise|summary|"
+            r"overview|analyze|analyse|review)\b",
+            normalized
+        ):
             return True
 
     return False

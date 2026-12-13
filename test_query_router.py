@@ -733,7 +733,7 @@ def test_query_routing():
         ("Explain PageRank", single_document, {}, H),
 
         ("Explain how the files work together",
-         multiple_documents, {}, H),
+         multiple_documents, {}, M),
 
         ("What is the capital of Japan?",
          multiple_documents, {}, H),

@@ -33,6 +33,17 @@ from backend.query_router import (
 from backend.full_document import resolve_full_document, load_full_document
 from backend.document_analyzer import analyze_document
 
+from backend.multi_document import (
+    MultiDocumentStrategy,
+    resolve_multi_documents,
+    load_multi_documents,
+    plan_multi_document_analysis,
+    analyze_multi_documents_direct,
+    analyze_multi_documents_targeted,
+    analyze_multi_documents_comprehensive,
+    build_multi_document_public_metadata,
+)
+
 from backend.database import (
     initialize_db,
     create_conversation,
@@ -197,6 +208,163 @@ def validate_selected_model(request: ChatRequest) -> str:
 
     return selected_model
 
+def execute_multi_document_analysis(
+    question: str,
+    documents: list[dict],
+    model: str,
+    conversation_id: int,
+    folder_id: str | None = None
+) -> dict:
+    """Select and execute the appropriate analysis strategy."""
+
+    selection = resolve_multi_documents(
+        question=question,
+        documents=documents,
+        folder_id=folder_id
+    )
+
+    if selection["message"] is not None:
+        return {
+            "answer": selection["message"],
+            "analysis": None,
+        }
+
+    selected_documents = selection["documents"]
+
+    loading_result = load_multi_documents(
+        selected_documents
+    )
+
+    if not loading_result["can_analyze"]:
+
+        failed_names = [
+            document["source_name"]
+            for document in loading_result[
+                "failed_documents"
+            ]
+        ]
+
+        answer = (
+            "I could not load all selected documents "
+            "for multi-document analysis."
+        )
+
+        if failed_names:
+
+            answer += (
+                "\n\n**Unavailable documents:**\n"
+                + "\n".join(
+                    f"- {name}"
+                    for name in failed_names
+                )
+            )
+
+        answer += (
+            "\n\nPlease re-upload the unavailable "
+            "documents or select a smaller collection."
+        )
+
+        return {
+            "answer": answer,
+            "analysis": None,
+        }
+
+    loaded_documents = loading_result["documents"]
+
+    plan = plan_multi_document_analysis(
+        question=question,
+        documents=loaded_documents
+    )
+
+    if plan["requires_clarification"]:
+
+        return {
+            "answer": plan["message"],
+            "analysis": None,
+        }
+
+    strategy = MultiDocumentStrategy(
+        plan["strategy"]
+    )
+
+    print("\n========== MULTI-DOCUMENT PLAN ==========")
+
+    print("STRATEGY:", strategy.value)
+
+    print("OPERATION:", plan["operation"])
+
+    print("DOCUMENTS:", len(loaded_documents))
+
+    print(
+        "ESTIMATED DOCUMENT TOKENS:",
+        plan["estimated_document_tokens"]
+    )
+
+    print(
+        "AVAILABLE DOCUMENT TOKENS:",
+        plan["available_document_tokens"]
+    )
+
+    print("=========================================\n")
+
+    if strategy == MultiDocumentStrategy.DIRECT_COMBINED:
+
+        result = analyze_multi_documents_direct(
+            question=question,
+            documents=loaded_documents,
+            model=model
+        )
+
+    elif strategy == MultiDocumentStrategy.TARGETED_RETRIEVAL:
+
+        result = analyze_multi_documents_targeted(
+            question=question,
+            documents=loaded_documents,
+            model=model,
+            conversation_id=conversation_id,
+            folder_id=folder_id
+        )
+
+    elif strategy == MultiDocumentStrategy.COMPREHENSIVE:
+
+        result = analyze_multi_documents_comprehensive(
+            question=question,
+            documents=loaded_documents,
+            model=model
+        )
+
+    else:
+
+        raise ValueError(
+            "Unsupported multi-document analysis strategy."
+        )
+
+    metadata = build_multi_document_public_metadata(
+        result
+    )
+
+    metadata["selection_mode"] = selection[
+        "selection_mode"
+    ]
+
+    metadata["plan"] = plan
+
+    answer = result["answer"]
+
+    if metadata["warnings"]:
+
+        answer += (
+            "\n\n**Analysis notices:**\n"
+            + "\n".join(
+                f"- {warning}"
+                for warning in metadata["warnings"]
+            )
+        )
+
+    return {
+        "answer": answer,
+        "analysis": metadata,
+    }
 
 @app.on_event("startup")
 def startup():
@@ -1107,6 +1275,105 @@ def chat(request: ChatRequest):
             analysis=analysis,
         )
 
+    # -----------------------------------------------------
+    # MULTI-DOCUMENT ANALYSIS
+    # -----------------------------------------------------
+
+    if query_route == QueryType.MULTI_DOCUMENT:
+
+        selected_model = validate_selected_model(request)
+
+        try:
+
+            result = execute_multi_document_analysis(
+                question=message,
+                documents=ready_documents,
+                model=selected_model,
+                conversation_id=conversation_id,
+                folder_id=request.folder_id
+            )
+
+        except requests.Timeout:
+
+            raise HTTPException(
+                status_code=504,
+                detail=(
+                    "Multi-document analysis timed out. "
+                    "Try fewer documents or a faster model."
+                )
+            )
+
+        except requests.RequestException:
+
+            raise HTTPException(
+                status_code=502,
+                detail=(
+                    "Could not communicate with Ollama "
+                    "during multi-document analysis."
+                )
+            )
+
+        except ValueError:
+
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "Multi-document analysis received invalid "
+                    "input or exceeded the available context."
+                )
+            )
+
+        except RuntimeError:
+
+            raise HTTPException(
+                status_code=502,
+                detail=(
+                    "Multi-document analysis could not finish "
+                    "reliably. Try fewer documents or another model."
+                )
+            )
+
+        except Exception as error:
+
+            print(
+                "MULTI-DOCUMENT ANALYSIS FAILED:",
+                type(error).__name__
+            )
+
+            raise HTTPException(
+                status_code=500,
+                detail="Multi-document analysis failed."
+            )
+
+        answer = result["answer"]
+        analysis = result["analysis"]
+
+        print("RETRIEVAL MODE: multi_document")
+
+        if analysis is not None:
+
+            print(
+                "MULTI-DOCUMENT STRATEGY:",
+                analysis.get("strategy")
+            )
+
+            print(
+                "MULTI-DOCUMENT COVERAGE:",
+                analysis.get("coverage")
+            )
+
+        add_message(
+            conversation_id,
+            "assistant",
+            answer
+        )
+
+        return ChatResponse(
+            response=answer,
+            conversation_id=conversation_id,
+            analysis=analysis
+        )
+
     # Retrieve recent messages for conversational context.
     history = get_messages(conversation_id)
     recent_messages = select_context_messages(history)
@@ -1114,9 +1381,6 @@ def chat(request: ChatRequest):
     # -----------------------------------------------------
     # RAG: RETRIEVE RELEVANT DOCUMENT CHUNKS
     # -----------------------------------------------------
-
-    if query_route == QueryType.MULTI_DOCUMENT:
-        print("ROUTING FALLBACK:", query_route.value, "-> existing retrieval pipeline")
 
     retrieved_chunks = []
     retrieval_warnings = []
@@ -1559,9 +1823,6 @@ def chat(request: ChatRequest):
                 for warning in retrieval_warnings
             )
         )
-
-    if query_route == QueryType.MULTI_DOCUMENT:
-        answer += ("\n\n**Processing notice:** This response uses the existing retrieval pipeline; complete multi-document analysis is not yet supported.")
 
     # Save the assistant's response too.
     add_message(conversation_id, "assistant", answer)
