@@ -4,8 +4,6 @@ from backend.full_document import (
     estimate_tokens,
     calculate_document_budget,
     select_document_analysis_mode,
-    resolve_full_document,
-    load_full_document,
 )
 
 
@@ -93,7 +91,7 @@ check(
 
 check(
     "Default document budget",
-    budget["document_tokens"] == 2304
+    budget["document_tokens"] == 2048
 )
 
 check(
@@ -111,7 +109,7 @@ larger_budget = calculate_document_budget(
 
 check(
     "Larger context window",
-    larger_budget["document_tokens"] == 6400
+    larger_budget["document_tokens"] == 6144
 )
 
 long_question_budget = calculate_document_budget(
@@ -219,52 +217,24 @@ check_error(
 
 
 # ----------------------------------------
-# REAL DOCUMENT TESTS
+# DOCUMENT SIZE REGRESSION TESTS
 # ----------------------------------------
 
-real_tests = [
-    (
-        24,
-        "Summarize this PDF",
-        "batched"
-    ),
-    (
-        23,
-        "Summarize document_processor.py",
-        "direct"
-    ),
-    (
-        25,
-        "Summarize src/utils.py",
-        "direct"
-    ),
-    (
-        25,
-        "Summarize README.md",
-        "direct"
-    ),
+document_tests = [
+    ("Large PDF", 21806, "batched"),
+    ("Python module", 4877, "direct"),
+    ("Small utility file", 31, "direct"),
+    ("Markdown document", 42, "direct"),
 ]
 
-print("\nREAL DOCUMENT TESTS")
-print("=" * 50)
+for name, character_count, expected in document_tests:
 
-for conversation_id, question, expected in real_tests:
-
-    selection = resolve_full_document(
-        question,
-        get_documents(conversation_id)
-    )
-
-    assert selection["document"] is not None, (
-        selection["message"]
-    )
-
-    document = load_full_document(
-        selection["document"]
-    )
+    document = {
+        "text": "a" * character_count
+    }
 
     document_budget = calculate_document_budget(
-        question
+        "Summarize this document"
     )
 
     mode = select_document_analysis_mode(
@@ -272,22 +242,8 @@ for conversation_id, question, expected in real_tests:
         document_budget
     )
 
-    print("\nFILE:", document["filename"])
-
-    print(
-        "ESTIMATED TOKENS:",
-        estimate_tokens(document["text"])
-    )
-
-    print(
-        "AVAILABLE TOKENS:",
-        document_budget["document_tokens"]
-    )
-
-    print("ANALYSIS MODE:", mode)
-
     check(
-        document["filename"] + " analysis mode",
+        name + " analysis mode",
         mode == expected
     )
 

@@ -4,8 +4,8 @@ from pathlib import Path
 from backend.reference_detector import (
     detect_file_references,
 )
-
 from backend.document_processor import extract_document_text
+from backend.token_utils import estimate_tokens
 
 DOCUMENT_TYPE_PATTERNS = {
     "pdf": {"pdf"},
@@ -32,7 +32,7 @@ SECTION_HEADER_PATTERNS = {
 
 DEFAULT_CONTEXT_WINDOW = 4096
 DEFAULT_OUTPUT_TOKENS = 1024
-DEFAULT_PROMPT_RESERVE = 512
+DEFAULT_PROMPT_RESERVE = 768
 DEFAULT_SAFETY_MARGIN = 256
 
 def detect_requested_file_types(
@@ -330,25 +330,6 @@ def prepare_document_sections(
         })
 
     return sections
-
-def estimate_tokens(text: str) -> int:
-    """Estimate token usage conservatively."""
-
-    if not text:
-        return 0
-
-    character_estimate = (
-        len(text) + 2
-    ) // 3
-
-    byte_estimate = (
-        len(text.encode("utf-8")) + 3
-    ) // 4
-
-    return max(
-        character_estimate,
-        byte_estimate
-    )
 
 def calculate_document_budget(
     question: str = "",

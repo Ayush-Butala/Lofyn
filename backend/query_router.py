@@ -320,48 +320,11 @@ def is_multi_document_query(
     return False
 
 def is_follow_up_query(message: str) -> bool:
-    """Detect queries that may depend on previous conversation context."""
+    """Use the shared follow-up classifier (lazy import avoids a cycle)."""
+    from backend.follow_up import FollowUpType, classify_follow_up
 
-    normalized = normalize_query(message)
+    return classify_follow_up(message) != FollowUpType.INDEPENDENT
 
-    follow_up_patterns = [
-        # Continuation requests
-        r"(?:continue|go on|keep going|carry on)",
-        r"tell me more(?: about (?:it|that|this))?",
-        r"what else",
-
-        # Requests for further explanation
-        r"(?:explain|describe|elaborate on)"
-        r" (?:it|this|that)"
-        r"(?: (?:again|further|in more detail|in detail))?",
-
-        # Requests for examples
-        r"(?:give|show)(?: me)?"
-        r" (?:an example|some examples|more examples)",
-
-        # Response modification
-        r"make (?:it|this|that)"
-        r" (?:shorter|longer|simpler|better|more detailed)",
-
-        r"(?:simplify|rewrite|summarize|summarise)"
-        r" (?:it|this|that)",
-
-        # Implicit comparison
-        r"compare (?:them|both|these|those)",
-
-        r"what are (?:their|the)"
-        r" (?:similarities|differences)",
-
-        # References to previous explanations
-        r"explain (?:again|further|more)",
-        r"why(?: is that)?",
-        r"how(?: does that work)?",
-    ]
-
-    return any(
-        re.fullmatch(pattern, normalized)
-        for pattern in follow_up_patterns
-    )
 
 def has_ambiguous_file_reference(
     message: str,

@@ -242,10 +242,9 @@ def get_searchable_chunks(
             continue
 
         chunks.append({
+            **metadata,
             "chunk_id": chunk_id,
             "text": document,
-            "filename": metadata["filename"],
-            "document_id": metadata["document_id"],
             "chunk_index": metadata.get("chunk_index"),
             "folder_id": metadata.get("folder_id"),
             "relative_path": metadata.get("relative_path")
@@ -341,10 +340,9 @@ def retrieve_relevant_chunks(
                 continue
 
             retrieved_chunks.append({
+                **metadata,
                 "chunk_id": chunk_id,
                 "text": document,
-                "filename": metadata["filename"],
-                "document_id": metadata["document_id"],
                 "chunk_index": metadata.get("chunk_index"),
                 "folder_id": metadata.get("folder_id"),
                 "relative_path": metadata.get("relative_path"),
