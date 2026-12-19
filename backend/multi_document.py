@@ -145,8 +145,8 @@ MULTI_DOCUMENT_SYNTHESIS_SYSTEM_PROMPT = compose_system_prompt(
     MULTI_DOCUMENT_CITATION_RULES,
     """
     MULTI-DOCUMENT SYNTHESIS:
-    - Combine relevant findings from available sources.
-    - Organize the answer around the original request.
+    - Account for every supplied source; cite its source ID.
+    - Prioritize the requested facts from each source.
     - Preserve unique facts and original source locations.
     - Distinguish shared facts from source-specific facts.
     - Preserve conflicting findings and uncertainty.
@@ -205,11 +205,11 @@ MULTI_DOCUMENT_INDIVIDUAL_INSTRUCTIONS = {
     ),
 
     MultiDocumentOperation.COMBINED_SUMMARY: (
-        "Extract major topics, important definitions, "
-        "explanations, formulas, algorithms, conclusions "
-        "and unique information. "
-        "Cover all relevant sections of this document. "
-        "Prepare detailed notes for later consolidation."
+        "Extract requested facts, exact names, numbers and units "
+        "first, then major topics, definitions, formulas, "
+        "algorithms and conclusions. "
+        "Cover all relevant sections. Merge recurring themes "
+        "without losing unique details for later consolidation."
     ),
 
     MultiDocumentOperation.RELATIONSHIP_ANALYSIS: (
@@ -265,12 +265,11 @@ MULTI_DOCUMENT_SYNTHESIS_INSTRUCTIONS = {
     ),
 
     MultiDocumentOperation.COMBINED_SUMMARY: (
-        "Create a consolidated summary of the findings. "
-        "Organize information by topic rather than simply "
-        "listing separate document summaries. "
-        "Merge duplicate information while preserving "
-        "unique details, definitions, formulas, algorithms "
-        "and conclusions. Preserve source attribution."
+        "Create a consolidated summary by topic. "
+        "First preserve each document's requested facts "
+        "and exact numerical values with its source ID. "
+        "Then merge shared themes without losing unique "
+        "details, definitions, formulas or conclusions."
     ),
 
     MultiDocumentOperation.RELATIONSHIP_ANALYSIS: (
@@ -3012,13 +3011,14 @@ def build_multi_document_synthesis_messages(
 
         f"{combined_findings}\n\n"
 
-        "Synthesize the available findings into "
-        "a unified answer to the original request. "
-        "Preserve source attribution. "
-        "Acknowledge missing, incomplete or compressed "
-        "findings where relevant. "
-        "Do not claim that all information from "
-        "the original documents has been preserved."
+        "Synthesize the findings to answer the original request. "
+        "Account for each supplied source: "
+        + ", ".join(f"[{item['source_id']}]" for item in findings)
+        + ". Cite each source next to its relevant facts "
+        "or explain why it has no relevant findings. "
+        "Preserve exact requested values; merge repeated themes. "
+        "Acknowledge missing, incomplete or compressed findings. "
+        "Do not claim exhaustive coverage."
     )
 
     return [
@@ -3922,6 +3922,46 @@ def synthesize_multi_document_findings(
         for item in fitted_result["findings"]
     }
 
+    # A completed model call does not establish that the answer
+    # accounts for every supplied source. Preserve original notes
+    # for uncited sources without another model request.
+    synthesis_answer = answer
+    uncited_source_ids = supplied_source_ids - extract_citation_ids(
+        synthesis_answer
+    )
+    supplemented_source_ids = []
+
+    if uncited_source_ids:
+        warnings.append(
+            "The final synthesis did not cite available sources: "
+            + ", ".join(sorted(uncited_source_ids))
+            + ". Their original individual findings are included "
+            "below the synthesis. Citation absence does not prove "
+            "that a source was omitted."
+        )
+
+        sections = [
+            "## Supplemental individual findings",
+            (
+                "The synthesis did not explicitly cite these sources. "
+                "The notes below are the original model-generated "
+                "individual analyses, not verified cross-document "
+                "conclusions. They may overlap the synthesis."
+            ),
+        ]
+
+        for item in findings:
+            if item["source_id"] not in uncited_source_ids:
+                continue
+
+            sections.append(
+                f"### {item['source_id']} — {item['source_name']}\n\n"
+                f"{item['text']}"
+            )
+            supplemented_source_ids.append(item["source_id"])
+
+        answer += "\n\n" + "\n\n".join(sections)
+
     limited_sources = [
 
         f"{document['source_id']} "
@@ -3943,6 +3983,7 @@ def synthesize_multi_document_findings(
         generation_complete
         and individual_result["all_documents_complete"]
         and not limited_sources
+        and not uncited_source_ids
     )
 
     if limited_sources:
@@ -3981,9 +4022,14 @@ def synthesize_multi_document_findings(
         **metadata,
         "answer": answer,
         "generation_complete": generation_complete,
-        "synthesis_complete": generation_complete,
+        "synthesis_complete": (
+            generation_complete and not uncited_source_ids
+        ),
         "response_complete": response_complete,
-        "fallback_used": False,
+        "fallback_used": bool(supplemented_source_ids),
+        "supplemented_source_ids": supplemented_source_ids,
+        # Validate the synthesis itself, not citations in appended notes.
+        "_synthesis_citation_answer": synthesis_answer,
         "warnings": warnings,
     }
 
@@ -4382,6 +4428,13 @@ def validate_multi_document_citations(
             "No recognized bracketed evidence citations "
             "were found in the response."
         )
+    elif uncited_source_ids:
+        warnings.append(
+            "Available sources without recognized bracketed "
+            "citations: "
+            + ", ".join(sorted(uncited_source_ids))
+            + ". Citation absence does not verify missing content."
+        )
 
     return {
         "citation_check_performed": True,
@@ -4469,10 +4522,15 @@ def build_multi_document_public_metadata(
         ]
 
     citations = validate_multi_document_citations(
-        answer=result.get("answer", ""),
+        answer=result.get(
+            "_synthesis_citation_answer", result.get("answer", "")
+        ),
         sources=sources,
         available_source_ids=available_source_ids
     )
+
+    if "_synthesis_citation_answer" in result:
+        citations["citation_scope"] = "final_synthesis"
 
     public_sources = [
 
@@ -4585,7 +4643,9 @@ def build_multi_document_public_metadata(
         "coverage": coverage,
 
         "citations": citations,
-
+        "supplemented_source_ids": result.get(
+            "supplemented_source_ids", []
+        ),
         "response_complete": coverage[
             "response_complete"
         ],
