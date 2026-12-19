@@ -37,6 +37,34 @@ Originally developed as **AyushAI**, the project was renamed to Lofyn for its pu
 - Work in a standalone Windows desktop window with light, dark and system appearance settings.
 - Continue normal supported workflows offline after the required software and models are available locally.
 
+## Who is Lofyn for?
+
+### Students and learners
+
+- Upload lecture notes, textbooks and study materials.
+- Generate summaries, explanations and revision questions.
+- Understand difficult topics and request examples.
+- Ask follow-up questions based on your uploaded notes.
+- Study offline without requiring a hosted AI service.
+
+### Developers
+
+- Upload an existing code project folder.
+- Understand project structure and relationships between files.
+- Receive code explanations, debugging assistance and improvement suggestions.
+- Generate code snippets using specialized coding models.
+- Work with code locally without sending it to a hosted AI service.
+
+### Professionals and researchers
+
+- Summarize reports and long documents.
+- Compare information across multiple files.
+- Retrieve specific facts, pages and sections.
+- Explore locally stored documents and technical materials.
+
+Lofyn provides AI assistance, not guaranteed answers or autonomous code editing.
+Always verify important information and generated code.
+
 ## Why Lofyn?
 
 Lofyn is intended for people who want a local workspace rather than a cloud-dependent assistant.
