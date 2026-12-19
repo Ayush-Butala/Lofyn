@@ -1,113 +1,95 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AyushAI — Local Assistant</title>
-    <link rel="stylesheet" href="/static/style.css" />
-    <script src="/static/app.js" defer></script>
-  </head>
-  <body>
-    <div class="app">
-      <aside class="sidebar">
-        <div class="brand">
-          <div class="brand-icon">A</div>
-          <div>
-            <h2>AyushAI</h2>
-            <p>Private by design</p>
-          </div>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>AyushAI — Workspace</title>
+  <link rel="stylesheet" href="/static/style.css?v=23.2">
+  <script src="/static/markdown.js?v=23.2" defer></script>
+  <script src="/static/app.js?v=23.2" defer></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="history-panel" aria-label="Conversation history">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">A<span></span></div>
+        <div><b>AyushAI</b><small>Local workspace</small></div>
+        <button id="close-history" class="icon-button mobile-only" type="button" aria-label="Close history">×</button>
+      </div>
+      <button id="new-chat" class="primary-btn new-chat" type="button" data-lock><span aria-hidden="true">+</span> New conversation</button>
+      <div class="history-header">
+        <h2>Conversations</h2>
+        <button class="icon-button" id="refresh-history" type="button" data-lock aria-label="Refresh conversations" title="Refresh conversations">↻</button>
+      </div>
+      <label class="search-box"><span aria-hidden="true">⌕</span><input id="history-search" type="search" placeholder="Find a conversation" aria-label="Find a conversation"></label>
+      <div id="conversation-list" class="conversation-list" aria-live="polite"></div>
+      <div class="sidebar-footer">
+        <div class="engine-row"><span class="status-dot" id="engine-dot"></span><span id="engine-status" role="status">Connecting…</span><button id="refresh-models" class="icon-button" data-lock type="button" title="Refresh installed models" aria-label="Refresh installed models">↻</button></div>
+        <label class="theme-row" for="theme-select"><span>Appearance</span><select id="theme-select" aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+        <small class="copyright">© 2026 Ayush Butala</small>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left"><button id="toggle-history" type="button" class="icon-button mobile-only" aria-label="Show conversations" aria-controls="history-panel" aria-expanded="false">☰</button><div class="chat-title-wrap"><h1 id="chat-title">New conversation</h1><div id="scope-label" class="scope-label">All attached documents</div></div></div>
+        <div class="topbar-actions">
+          <label class="model-picker" for="model-select"><span>Model</span><select id="model-select" data-lock aria-label="Choose installed AI model"><option value="">Loading…</option></select></label>
+          <button id="toggle-docs" type="button" class="secondary-btn" aria-controls="documents-panel" aria-expanded="false">Files <span class="count" id="file-count">0</span></button>
         </div>
-
-        <button id="new-chat" class="new-chat">
-          <span>＋</span> New conversation
-        </button>
-
-        <div class="history-section">
-          <p class="history-heading">YOUR CHATS</p>
-          <div id="conversation-list" class="conversation-list"></div>
-        </div>
-
-        <div class="sidebar-bottom">
-          <div class="status-dot"></div>
-          <div class="engine-info">
-            <p class="status-title">Local engine</p>
-            <select id="model-select" aria-label="Choose AI model">
-              <option value="">Loading models...</option>
-            </select>
-          </div>
-        </div>
-      </aside>
-
-      <main class="main">
-        <header class="topbar">
-          <div>
-            <p class="eyebrow">YOUR PERSONAL AI</p>
-            <h3>Local Assistant</h3>
-          </div>
-          <span class="local-badge">● Running locally</span>
-        </header>
-
-        <section class="chat-area" id="chat-area">
-          <div class="welcome" id="welcome">
-            <div class="welcome-icon">✳</div>
-            <p class="eyebrow">WELCOME TO AYUSHAI</p>
-            <h1>Your space to<br />think things through.</h1>
-            <p class="welcome-copy">
-              Ask questions, explore ideas, or work through a problem. Your AI
-              runs on this computer.
-            </p>
-
-            <div class="suggestions">
-              <button
-                class="suggestion"
-                data-prompt="Explain machine learning in simple terms."
-              >
-                <span>01</span>
-                Explain machine learning
-                <span class="suggestion-arrow">↗</span>
-              </button>
-              <button
-                class="suggestion"
-                data-prompt="Give me a practical Python project idea for a beginner."
-              >
-                <span>02</span>
-                Find a Python project idea
-                <span class="suggestion-arrow">↗</span>
-              </button>
-              <button
-                class="suggestion"
-                data-prompt="Help me break a difficult problem into smaller steps."
-              >
-                <span>03</span>
-                Break down a problem
-                <span class="suggestion-arrow">↗</span>
-              </button>
+      </header>
+      <div class="notice" id="notice" role="status" hidden><span id="notice-text"></span><button type="button" id="dismiss-notice" class="icon-button" aria-label="Dismiss notice">×</button></div>
+      <section class="chat-area" id="chat-area" aria-label="Chat">
+        <div class="chat-inner">
+          <div id="welcome" class="welcome">
+            <div class="workspace-symbol" aria-hidden="true"><span></span><span></span><span></span></div>
+            <h2>Start a conversation.</h2>
+            <p>Ask a question, bring a document, or explore a project.</p>
+            <div class="quick-actions">
+              <button class="suggestion" type="button" data-lock data-prompt="Explain an unfamiliar concept in simple words. Ask me which concept I want to understand."><span class="quick-icon">?</span><span><b>Ask a question</b><small>Learn something new</small></span><span aria-hidden="true">↗</span></button>
+              <button id="welcome-files" class="suggestion" type="button" data-lock><span class="quick-icon">▤</span><span><b>Analyze a document</b><small>Attach a file to this conversation</small></span><span aria-hidden="true">↗</span></button>
+              <button id="welcome-folder" class="suggestion" type="button" data-lock><span class="quick-icon">▱</span><span><b>Work with a folder</b><small>Index and compare multiple files</small></span><span aria-hidden="true">↗</span></button>
             </div>
           </div>
-
-          <div class="messages" id="messages"></div>
-        </section>
-
-        <form class="composer" id="chat-form">
-          <textarea
-            id="message-input"
-            placeholder="Message AyushAI..."
-            rows="1"
-            required
-          ></textarea>
-
-          <div class="composer-footer">
-            <p>Enter to send · Shift + Enter for a new line</p>
-            <button type="submit" id="send-button" aria-label="Send message">
-              ↑
-            </button>
-          </div>
+          <div id="messages" class="messages" role="log" aria-label="Messages" aria-live="polite"></div>
+        </div>
+      </section>
+      <div class="composer-wrap">
+        <form id="chat-form" class="composer">
+          <div class="composer-scope"><span id="composer-scope">All files in this conversation</span><span id="busy-indicator" role="status" hidden></span></div>
+          <textarea id="message-input" maxlength="20000" rows="2" placeholder="Ask anything…" aria-label="Message" required data-lock></textarea>
+          <div class="composer-footer"><div class="composer-tools"><button id="attach-files" class="secondary-btn small" type="button" data-lock><span aria-hidden="true">+</span> Files</button><button id="attach-folder" class="secondary-btn small" type="button" data-lock><span aria-hidden="true">+</span> Folder</button><small class="keyboard-hint">Shift + Enter for a new line</small></div><button id="send-button" class="primary-btn send" type="submit" data-lock aria-label="Send message"><span>Send</span> <span aria-hidden="true">↑</span></button></div>
         </form>
-
-        <p class="disclaimer">
-          AI can make mistakes. Verify important information.
-        </p>
-      </main>
-    </div>
-  </body>
+        <small class="disclaimer">AI can make mistakes. Check important answers and sources.</small>
+      </div>
+      <input id="files-input" type="file" multiple hidden>
+      <input id="folder-input" type="file" webkitdirectory directory multiple hidden>
+    </main>
+    <aside class="documents-panel" id="documents-panel" aria-label="Documents" hidden>
+      <div class="docs-header"><div><h2>Documents</h2><p>Attached to this conversation</p></div><button id="close-docs" type="button" class="icon-button" aria-label="Close documents">×</button></div>
+      <div class="docs-actions"><button id="add-files" type="button" class="secondary-btn" data-lock>+ Add files</button><button id="add-folder" type="button" class="secondary-btn" data-lock>+ Add folder</button></div>
+      <div class="scope-control"><label for="folder-select">Search scope</label><select id="folder-select" data-lock><option value="">All attached files</option></select><small id="scope-help">The assistant may retrieve evidence from any ready document here.</small></div>
+      <div class="files-heading"><h3>Indexed sources</h3><button id="refresh-docs" class="icon-button" type="button" data-lock aria-label="Refresh documents" title="Refresh documents">↻</button></div>
+      <div id="document-list" class="document-list" aria-live="polite"></div>
+      <div class="docs-footer"><button id="show-tree" type="button" class="secondary-btn" data-lock hidden>View folder structure <span aria-hidden="true">↗</span></button><small>Files: up to 25 MB each.<br>Folders: up to 100 eligible files / 100 MB.</small></div>
+    </aside>
+  </div>
+  <dialog id="upload-dialog">
+    <form method="dialog" class="dialog-inner">
+      <h2 id="upload-title">Review upload</h2>
+      <p id="upload-summary"></p>
+      <div id="upload-list" class="upload-list"></div>
+      <p id="upload-note" class="muted"></p>
+      <div class="dialog-actions"><button value="cancel" class="secondary-btn">Cancel</button><button value="confirm" class="primary-btn" id="confirm-upload">Upload and index</button></div>
+    </form>
+  </dialog>
+  <dialog id="rename-dialog" aria-labelledby="rename-title">
+    <form method="dialog" class="dialog-inner">
+      <h2 id="rename-title">Rename conversation</h2>
+      <label for="rename-input">Conversation name</label>
+      <input id="rename-input" type="text" maxlength="120" required autocomplete="off">
+      <div class="dialog-actions"><button value="cancel" formnovalidate class="secondary-btn">Cancel</button><button value="confirm" class="primary-btn">Save name</button></div>
+    </form>
+  </dialog>
+</body>
 </html>

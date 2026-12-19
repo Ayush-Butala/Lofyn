@@ -71,6 +71,8 @@ from backend.multi_document import (
 from backend.database import (
     initialize_db,
     create_conversation,
+    rename_conversation,
+    MAX_CONVERSATION_TITLE_LENGTH,
     add_message,
     get_conversation,
     get_conversations,
@@ -169,6 +171,10 @@ class ChatRequest(BaseModel):
     conversation_id: int | None = None
     model: str | None = None
     folder_id: str | None = None
+
+
+class RenameConversationRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=MAX_CONVERSATION_TITLE_LENGTH)
 
 
 class ChatResponse(BaseModel):
@@ -461,6 +467,19 @@ def new_conversation():
     }
 
 
+@app.patch("/api/conversations/{conversation_id}")
+def update_conversation_title(conversation_id: int, request: RenameConversationRequest):
+    try:
+        conversation = rename_conversation(conversation_id, request.title)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+
+    return {"conversation": conversation}
+
+
 @app.get("/api/conversations/{conversation_id}/messages")
 def list_messages(conversation_id: int):
     if get_conversation(conversation_id) is None:
@@ -471,7 +490,7 @@ def list_messages(conversation_id: int):
 
     return {
         "conversation_id": conversation_id,
-        "messages": get_messages(conversation_id)
+        "messages": get_messages(conversation_id, include_analysis=True)
     }
 
 
@@ -1334,7 +1353,7 @@ def chat(request: ChatRequest):
         }
         print("RETRIEVAL MODE:", result["analysis_mode"])
         print("DOCUMENT COVERAGE:", coverage)
-        add_message(conversation_id, "assistant", answer)
+        add_message(conversation_id, "assistant", answer, analysis=analysis)
         return ChatResponse(
             response=answer,
             conversation_id=conversation_id,
@@ -1432,11 +1451,10 @@ def chat(request: ChatRequest):
                 analysis.get("coverage")
             )
 
-        add_message(
-            conversation_id,
-            "assistant",
-            answer
-        )
+        if analysis is None:
+            add_message(conversation_id, "assistant", answer)
+        else:
+            add_message(conversation_id, "assistant", answer, analysis=analysis)
 
         return ChatResponse(
             response=answer,
