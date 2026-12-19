@@ -1,7 +1,7 @@
-"""Local AyushAI release benchmark (Python 3.10+, standard library only).
+"""Local Lofyn release benchmark (Python 3.10+, standard library only).
 
 Run with the FastAPI server and Ollama already running:
-    python -X utf8 benchmark_ayushai.py --model qwen2.5:3b
+    python -X utf8 benchmark_lofyn.py --model qwen2.5:3b
 
 Uses only generated fixtures and newly-created conversations. By default
 the benchmark deletes its own conversations after the run. It does not
@@ -407,7 +407,7 @@ def save_results(directory, details, rows):
         writer.writerows(summary)
     hw = details["hardware"]
     lines = [
-        "# AyushAI local benchmark", "", f"- Model: `{details['model']}`",
+        "# Lofyn local benchmark", "", f"- Model: `{details['model']}`",
         f"- Timestamp (UTC): {details['timestamp_utc']}", f"- CPU: {hw.get('cpu') or 'Not detected'}",
         f"- Logical CPUs: {hw.get('logical_cpu_count')}", f"- Physical RAM (GiB): {hw.get('physical_ram_gib')}",
         f"- Platform: {hw['platform']}", f"- Runs requested: {details['requested_runs']}",
@@ -467,7 +467,7 @@ def main():
         print("Cannot start benchmark:", error, file=sys.stderr)
         return 1
     hw = system_info()
-    print("AyushAI local benchmark |", args.model, "|", hw["cpu"], "|", hw["physical_ram_gib"], "GiB RAM")
+    print("Lofyn local benchmark |", args.model, "|", hw["cpu"], "|", hw["physical_ram_gib"], "GiB RAM")
     print("Only new synthetic conversations will be created. Existing chats are not used.")
     bench = Benchmark(client, args)
     started = time.perf_counter()

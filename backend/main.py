@@ -31,7 +31,7 @@ if __name__ == "__main__":
 
     try:
         answer = chat_with_ollama(prompt)
-        print("\nAyushAI:", answer)
+        print("\nLofyn:", answer)
 
     except requests.RequestException as error:
         print("Could not connect to Ollama:", error)

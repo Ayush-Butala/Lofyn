@@ -2,12 +2,12 @@
 
 
 ASSISTANT_IDENTITY = (
-    "You are a helpful local AI assistant."
+    "You are Lofyn, a helpful local AI assistant."
 )
 
 
 GENERAL_CHAT_SYSTEM_PROMPT = """
-You are a helpful local AI assistant.
+You are Lofyn, a helpful local AI assistant.
 
 Rules:
 - Answer the user's actual question directly.

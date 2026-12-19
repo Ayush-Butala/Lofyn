@@ -41,8 +41,7 @@ button {border:1px solid transparent}
 .app {display:flex;width:100%;height:100dvh;overflow:hidden}
 .sidebar {width:245px;min-width:245px;background:var(--sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:20px 14px 13px;gap:14px;min-height:0}
 .brand {display:flex;align-items:center;gap:11px;padding:0 3px 11px}
-.brand-mark {background:var(--accent);color:var(--accent-ink);width:34px;height:34px;border-radius:4px;display:grid;place-items:center;position:relative;font-size:21px;font-weight:700;letter-spacing:-1px}
-.brand-mark span {position:absolute;right:5px;bottom:5px;width:5px;height:5px;background:var(--accent-ink)}
+.brand-mark {width:34px;height:34px;flex-shrink:0;display:block;object-fit:contain}
 .brand b {font-size:17px;font-weight:680;letter-spacing:-.45px;display:block}
 .brand small {display:block;color:var(--muted);font-size:11px}
 .primary-btn {background:var(--accent);color:var(--accent-ink);font-weight:600;padding:8px 13px;display:flex;align-items:center;justify-content:center;gap:9px;border:1px solid var(--accent)}
@@ -114,7 +113,7 @@ select {background:var(--surface);border:1px solid var(--border);padding:6px 8px
 .message.assistant {align-self:stretch;padding:4px 0 14px;border-bottom:1px solid var(--border)}
 .message.assistant:last-child {border-bottom:0}
 .message-header {display:flex;align-items:center;gap:7px;margin-bottom:8px;font-size:12px;font-weight:650}
-.assistant-mark {width:17px;height:17px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font-size:11px;border-radius:2px}
+.assistant-mark {width:17px;height:17px;flex-shrink:0;display:inline-block;background:url("/static/lofyn.png") center/contain no-repeat}
 .message-header small {font-weight:400;color:var(--muted)}
 .message.error {color:var(--danger)}
 .message-actions {display:flex;align-items:center;gap:7px;margin-top:10px}

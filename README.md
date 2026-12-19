@@ -1,4 +1,7 @@
-# AyushAI
+# Lofyn
+
+Lofyn was originally developed under the name AyushAI before being rebranded for its public release.
+
 
 A local-first, portable AI assistant powered by Ollama.
 

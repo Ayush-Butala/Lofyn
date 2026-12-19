@@ -50,7 +50,7 @@
   }
   async function api(url,options={}){
     let response;
-    try{response=await fetch(url,options);}catch{throw Error("Cannot reach the local backend. Make sure AyushAI is running.");}
+    try{response=await fetch(url,options);}catch{throw Error("Cannot reach the local backend. Make sure Lofyn is running.");}
     let data=null;
     try{data=await response.json();}catch{}
     if(!response.ok){
@@ -198,7 +198,7 @@
     if(error)message.classList.add("error");
     if(role==="assistant"){
       const header=node("div","message-header");
-      header.append(node("span","assistant-mark","A"),node("span","","AyushAI"));
+      header.append(node("span","assistant-mark",""),node("span","","Lofyn"));
       if(model)header.append(node("small","",model));
       message.append(header);
     }

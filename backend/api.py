@@ -97,7 +97,7 @@ from backend.rag import (
     retrieve_hybrid_chunks,
 )
 
-app = FastAPI(title="AyushAI API")
+app = FastAPI(title="Lofyn API")
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
