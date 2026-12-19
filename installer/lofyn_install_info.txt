@@ -1,0 +1,45 @@
+LOFYN - LOCAL AI WORKSPACE
+
+Before installing
+-----------------
+This is the Windows x64 edition. Windows 11 is the initial target platform.
+Windows 10 22H2 is permitted but has not been independently validated.
+
+Internet access is required if Python, Ollama, WebView2, Python packages or
+your selected AI models are missing. The installer reuses compatible components
+and downloaded models when available. Once everything is ready, normal
+Lofyn chat and document analysis can work offline.
+
+A typical first installation may need several GiB for the runtimes and
+Python environment, plus the model sizes shown in the model selection window.
+Have at least 8 GB of RAM for the smallest suggested chat models. Performance
+and memory use depend on the model and your computer.
+
+What happens next
+-----------------
+1. The app is installed for your Windows account.
+2. Setup checks and installs missing prerequisites through Windows Package
+   Manager (WinGet) and pip. Prerequisite installers may ask for permission.
+3. A model chooser opens with suggested models and estimated sizes.
+   Choose one or more chat models and a default model.
+4. Setup verifies the selected chat models and the required embedding model,
+   then creates Lofyn shortcuts.
+
+The first setup can take a while, especially large model downloads.
+Keep the installer open. If the model chooser is behind the installer,
+switch to the Lofyn model window using Alt+Tab.
+
+Privacy and uninstall
+---------------------
+The application uses a local backend and local inference through Ollama.
+Initial dependency/model downloads require network access.
+
+Conversations and indexed files are stored in the installation's data folder.
+Existing developer checkout data is not automatically copied into a new install.
+Uninstalling Lofyn removes its installed program files, managed Python
+environment and its own shortcuts. Conversations, indexed files and desktop
+preferences are kept for reinstall. Shared Python, Ollama, WebView2 and
+downloaded Ollama models are not removed.
+
+If installation does not complete, rerun the same setup to reuse the completed
+downloads. A failed installation will not automatically launch Lofyn.

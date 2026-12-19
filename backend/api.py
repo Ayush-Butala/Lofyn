@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field
 from pathlib import Path
 import requests
 import uuid
+from backend import model_registry
+from backend.runtime_identity import installation_id
 
 from backend.folder_processor import prepare_folder_files
 from backend.folder_ingestion import ingest_folder
@@ -184,32 +186,19 @@ class ChatResponse(BaseModel):
 
 
 def validate_selected_model(request: ChatRequest) -> str:
-    selected_model = request.model or MODEL_NAME
-
     try:
-        models_response = requests.get(
-            "http://localhost:11434/api/tags",
-            timeout=10
-        )
-        models_response.raise_for_status()
+        models = model_registry.list_local_chat_models()
+    except model_registry.ModelRegistryError as error:
+        raise HTTPException(status_code=502, detail=str(error)) from error
 
-        available_models = {
-            model["name"]
-            for model in models_response.json().get("models", [])
-        }
-
-    except requests.RequestException as error:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Could not retrieve Ollama models: {error}"
-        )
-
-    if selected_model not in available_models:
+    selected_model = request.model or model_registry.preferred_model(
+        models, fallback=MODEL_NAME
+    )
+    if not selected_model or selected_model not in {model["name"] for model in models}:
         raise HTTPException(
             status_code=400,
-            detail=f"Model '{selected_model}' is not installed in Ollama."
+            detail="The requested model is not installed or verified for local chat. Refresh models."
         )
-
     return selected_model
 
 def execute_multi_document_analysis(
@@ -422,34 +411,23 @@ def home():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "application": "Lofyn",
+        "installation_id": installation_id(),
+    }
 
 
 @app.get("/api/models")
 def list_models():
     try:
-        result = requests.get(
-            "http://localhost:11434/api/tags",
-            timeout=10
-        )
-        result.raise_for_status()
-        data = result.json()
-
-        return {
-            "models": [
-                {
-                    "name": model["name"],
-                    "size": model["size"]
-                }
-                for model in data.get("models", [])
-            ]
-        }
-
-    except requests.RequestException as error:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Could not retrieve Ollama models: {error}"
-        )
+        models = model_registry.list_local_chat_models()
+    except model_registry.ModelRegistryError as error:
+        raise HTTPException(status_code=502, detail=str(error)) from error
+    return {
+        "models": models,
+        "default_model": model_registry.preferred_model(models, fallback=MODEL_NAME),
+    }
 
 
 @app.get("/api/conversations")

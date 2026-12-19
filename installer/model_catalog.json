@@ -1,0 +1,262 @@
+{
+  "SchemaVersion": 1,
+  "Notes": [
+    "Download sizes are approximate decimal GB for current Ollama tags.",
+    "MinRamGiB is a conservative Lofyn estimate of physical RAM, not a guarantee or an official hardware requirement.",
+    "Allow memory for Windows, the application, model runtime and context. GPU acceleration and speed vary.",
+    "Only qwen2.5:3b has recorded Lofyn release benchmarks. All other models are suggested options, not verified compatibility claims.",
+    "Manufacturer model capabilities may exceed those implemented by Lofyn. Follow each model's license."
+  ],
+  "Embedding": {
+    "Tag": "nomic-embed-text",
+    "SizeGB": 0.274,
+    "Category": "Embedding",
+    "Required": true,
+    "BestFor": "Document indexing and semantic search (not a chat model)",
+    "OfficialUrl": "https://ollama.com/library/nomic-embed-text"
+  },
+  "Models": [
+    {
+      "Tag": "qwen2.5:1.5b",
+      "Category": "General",
+      "SizeGB": 0.986,
+      "MinRamGiB": 7.5,
+      "BestFor": "Basic chat and short document questions",
+      "Preferred": true,
+      "Benchmarked": false,
+      "Notes": "Fast and small; weaker on complex tasks.",
+      "OfficialUrl": "https://ollama.com/library/qwen2.5"
+    },
+    {
+      "Tag": "qwen2.5:3b",
+      "Category": "General",
+      "SizeGB": 1.9,
+      "MinRamGiB": 11,
+      "BestFor": "General chat and document analysis",
+      "Preferred": true,
+      "Benchmarked": true,
+      "Notes": "Lofyn release benchmark model; can still make mistakes or omit citations.",
+      "OfficialUrl": "https://ollama.com/library/qwen2.5"
+    },
+    {
+      "Tag": "qwen2.5:7b",
+      "Category": "General",
+      "SizeGB": 4.7,
+      "MinRamGiB": 15,
+      "BestFor": "More demanding general text tasks",
+      "Preferred": true,
+      "Benchmarked": false,
+      "Notes": "CPU generation may be slower.",
+      "OfficialUrl": "https://ollama.com/library/qwen2.5"
+    },
+    {
+      "Tag": "qwen2.5:14b",
+      "Category": "General",
+      "SizeGB": 9,
+      "MinRamGiB": 23,
+      "BestFor": "Larger general-purpose model",
+      "Preferred": true,
+      "Benchmarked": false,
+      "Notes": "CPU generation may be slow.",
+      "OfficialUrl": "https://ollama.com/library/qwen2.5"
+    },
+    {
+      "Tag": "qwen2.5:32b",
+      "Category": "General",
+      "SizeGB": 20,
+      "MinRamGiB": 60,
+      "BestFor": "Complex general-purpose text tasks",
+      "Preferred": true,
+      "Benchmarked": false,
+      "Notes": "Large model; a suitable GPU is strongly recommended.",
+      "OfficialUrl": "https://ollama.com/library/qwen2.5"
+    },
+    {
+      "Tag": "qwen2.5-coder:1.5b",
+      "Category": "Coding",
+      "SizeGB": 0.986,
+      "MinRamGiB": 7.5,
+      "BestFor": "Small coding tasks and explanations",
+      "Preferred": true,
+      "Benchmarked": false,
+      "Notes": "Specialized coding model; verify generated code.",
+      "OfficialUrl": "https://ollama.com/library/qwen2.5-coder"
+    },
+    {
+      "Tag": "qwen2.5-coder:3b",
+      "Category": "Coding",
+      "SizeGB": 1.9,
+      "MinRamGiB": 11,
+      "BestFor": "Programming, debugging and code explanation",
+      "Preferred": true,
+      "Benchmarked": false,
+      "Notes": "Specialized coding model; verify generated code.",
+      "OfficialUrl": "https://ollama.com/library/qwen2.5-coder"
+    },
+    {
+      "Tag": "qwen2.5-coder:7b",
+      "Category": "Coding",
+      "SizeGB": 4.7,
+      "MinRamGiB": 15,
+      "BestFor": "More complex code reasoning and edits",
+      "Preferred": true,
+      "Benchmarked": false,
+      "Notes": "Specialized coding model; verify generated code.",
+      "OfficialUrl": "https://ollama.com/library/qwen2.5-coder"
+    },
+    {
+      "Tag": "qwen2.5-coder:14b",
+      "Category": "Coding",
+      "SizeGB": 9,
+      "MinRamGiB": 23,
+      "BestFor": "Larger coding and debugging tasks",
+      "Preferred": true,
+      "Benchmarked": false,
+      "Notes": "Specialized coding model; verify generated code.",
+      "OfficialUrl": "https://ollama.com/library/qwen2.5-coder"
+    },
+    {
+      "Tag": "qwen2.5-coder:32b",
+      "Category": "Coding",
+      "SizeGB": 20,
+      "MinRamGiB": 60,
+      "BestFor": "Advanced coding and code reasoning",
+      "Preferred": true,
+      "Benchmarked": false,
+      "Notes": "Specialized coding model; verify generated code.",
+      "OfficialUrl": "https://ollama.com/library/qwen2.5-coder"
+    },
+    {
+      "Tag": "deepseek-r1:1.5b",
+      "Category": "Reasoning",
+      "SizeGB": 1.1,
+      "MinRamGiB": 7.5,
+      "BestFor": "Math, logic and multi-step reasoning",
+      "Preferred": true,
+      "Benchmarked": false,
+      "Notes": "Reasoning model; output handling and performance require Lofyn integration testing.",
+      "OfficialUrl": "https://ollama.com/library/deepseek-r1"
+    },
+    {
+      "Tag": "deepseek-r1:7b",
+      "Category": "Reasoning",
+      "SizeGB": 4.7,
+      "MinRamGiB": 15,
+      "BestFor": "Math, logic and multi-step reasoning",
+      "Preferred": true,
+      "Benchmarked": false,
+      "Notes": "Reasoning model; output handling and performance require Lofyn integration testing.",
+      "OfficialUrl": "https://ollama.com/library/deepseek-r1"
+    },
+    {
+      "Tag": "deepseek-r1:14b",
+      "Category": "Reasoning",
+      "SizeGB": 9,
+      "MinRamGiB": 23,
+      "BestFor": "Math, logic and multi-step reasoning",
+      "Preferred": true,
+      "Benchmarked": false,
+      "Notes": "Reasoning model; output handling and performance require Lofyn integration testing.",
+      "OfficialUrl": "https://ollama.com/library/deepseek-r1"
+    },
+    {
+      "Tag": "deepseek-r1:32b",
+      "Category": "Reasoning",
+      "SizeGB": 20,
+      "MinRamGiB": 60,
+      "BestFor": "Math, logic and multi-step reasoning",
+      "Preferred": true,
+      "Benchmarked": false,
+      "Notes": "Reasoning model; output handling and performance require Lofyn integration testing.",
+      "OfficialUrl": "https://ollama.com/library/deepseek-r1"
+    },
+    {
+      "Tag": "phi4-mini:3.8b",
+      "Category": "Reasoning",
+      "SizeGB": 2.5,
+      "MinRamGiB": 11,
+      "BestFor": "Compact math and logical reasoning",
+      "Preferred": true,
+      "Benchmarked": false,
+      "Notes": "Model-specific output quality has not been benchmarked in Lofyn.",
+      "OfficialUrl": "https://ollama.com/library/phi4-mini"
+    },
+    {
+      "Tag": "llama3.2:1b",
+      "Category": "General",
+      "SizeGB": 1.3,
+      "MinRamGiB": 7.5,
+      "BestFor": "Lightweight everyday conversations",
+      "Preferred": false,
+      "Benchmarked": false,
+      "Notes": "Small model; may struggle with complex analysis.",
+      "OfficialUrl": "https://ollama.com/library/llama3.2"
+    },
+    {
+      "Tag": "llama3.2:3b",
+      "Category": "General",
+      "SizeGB": 2.0,
+      "MinRamGiB": 11,
+      "BestFor": "Everyday chat and writing",
+      "Preferred": false,
+      "Benchmarked": false,
+      "Notes": "Alternative to Qwen.",
+      "OfficialUrl": "https://ollama.com/library/llama3.2"
+    },
+    {
+      "Tag": "gemma3:1b",
+      "Category": "General",
+      "SizeGB": 0.806,
+      "MinRamGiB": 7.5,
+      "BestFor": "Small text assistant and writing",
+      "Preferred": false,
+      "Benchmarked": false,
+      "Notes": "Text model; very compact.",
+      "OfficialUrl": "https://ollama.com/library/gemma3"
+    },
+    {
+      "Tag": "gemma3:4b",
+      "Category": "General",
+      "SizeGB": 3.4,
+      "MinRamGiB": 15,
+      "BestFor": "Writing, summarization and multilingual chat",
+      "Preferred": false,
+      "Benchmarked": false,
+      "Notes": "Lofyn supports text workflows; image input is not part of this release.",
+      "OfficialUrl": "https://ollama.com/library/gemma3"
+    },
+    {
+      "Tag": "gemma3:12b",
+      "Category": "General",
+      "SizeGB": 8.2,
+      "MinRamGiB": 23,
+      "BestFor": "Larger writing and summarization tasks",
+      "Preferred": false,
+      "Benchmarked": false,
+      "Notes": "Lofyn supports text workflows; image input is not part of this release.",
+      "OfficialUrl": "https://ollama.com/library/gemma3"
+    },
+    {
+      "Tag": "gemma3:27b",
+      "Category": "General",
+      "SizeGB": 17,
+      "MinRamGiB": 47,
+      "BestFor": "Large general-purpose writing and analysis",
+      "Preferred": false,
+      "Benchmarked": false,
+      "Notes": "Suitable GPU recommended; image input not supported by Lofyn.",
+      "OfficialUrl": "https://ollama.com/library/gemma3"
+    },
+    {
+      "Tag": "dolphin-mistral:7b",
+      "Category": "Less filtered",
+      "SizeGB": 4.1,
+      "MinRamGiB": 15,
+      "BestFor": "Community uncensored chat and coding model",
+      "Preferred": false,
+      "Benchmarked": false,
+      "Notes": "Optional, less filtered model; can generate inappropriate or unreliable content. Not recommended as a default.",
+      "OfficialUrl": "https://ollama.com/library/dolphin-mistral"
+    }
+  ]
+}

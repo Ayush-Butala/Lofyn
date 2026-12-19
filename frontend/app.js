@@ -519,7 +519,7 @@
         const saved=getPref("ayushai_selected_model");
         const modelNames=models.map(m=>m.name);
         for(const m of models){const opt=new Option(m.name,m.name);opt.title=formatBytes(m.size);modelSelect.add(opt);}
-        modelSelect.value=modelNames.includes(saved)?saved:modelNames[0];
+        modelSelect.value=modelNames.includes(saved)?saved:(modelNames.includes(data.default_model)?data.default_model:modelNames[0]);
         setPref("ayushai_selected_model",modelSelect.value);state.modelReady=true;
         dot.className="status-dot ready";label.textContent="Local engine ready";
       }

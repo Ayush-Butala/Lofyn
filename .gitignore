@@ -9,7 +9,8 @@ __pycache__/
 
 # Local data
 data/
-models/
+models/*
+!models/README.md
 *.db
 *.sqlite
 *.sqlite3
@@ -18,3 +19,9 @@ models/
 .vscode/
 
 retrieval_comparison.txt
+
+# Generated Windows installer artifacts
+/dist/
+
+# Test cache
+.pytest_cache/
