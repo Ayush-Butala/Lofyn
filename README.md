@@ -10,7 +10,9 @@ Lofyn runs AI models on your own computer through Ollama. Ask questions, work wi
 
 Originally developed as **AyushAI**, the project was renamed to Lofyn for its public release.
 
-[Installation](#installation-windows) · [Using Lofyn](#using-lofyn) · [Model guide](models/README.md) · [Benchmarks](docs/BENCHMARKS.md) · [How it works](#how-it-works) · [Limitations](#limitations)
+**If you find Lofyn useful, consider giving the [GitHub repository a star](https://github.com/Ayush-Butala/Lofyn).** It helps more people discover the project.
+
+[Installation](#installation-windows) · [Using Lofyn](#using-lofyn) · [Model guide](models/README.md) · [Benchmarks](docs/BENCHMARKS.md) · [How it works](#how-it-works) · [Limitations](#limitations) · [Uninstall](#uninstalling-lofyn)
 
 ## Screenshots
 
@@ -337,6 +339,55 @@ Conversation and document-related data, indexes and application settings are sto
 - The app is not a security sandbox or an encrypted vault. Protect your OS account, backups and storage. The API is intended for local use; do not expose it to other machines without an appropriate security design.
 - Before backing up data, close the app. Keep your local data outside Git. When moving to another computer, rebuild the Python environment and install or configure Ollama and its models there. Copying the entire app to USB/SSD is not a guaranteed plug-and-play setup across machines; full portable distribution is a future goal.
 - Local files can still exist in backups or shared model storage after app removal. Do not assume deletion is forensic erasure.
+
+## Uninstalling Lofyn
+
+You can remove Lofyn whenever you want. The Windows source release does not require a dedicated uninstaller. Choose whether to remove only Lofyn or also its optional shared dependencies and AI models.
+
+### A. Remove Lofyn and its local data
+
+1. Close the Lofyn window. If you started a development server manually, stop that server from its own terminal using Ctrl+C. Close any Lofyn setup windows.
+2. If you want to keep your chats, attachments, document indexes and settings, copy the project's `data` folder to a safe location first, while Lofyn is closed. Check for any other personal files you saved inside the project folder. **Deleting the project folder without a backup removes your local Lofyn data.**
+3. Delete the Lofyn desktop shortcut, if present. To find its Start menu shortcut, press Win+R, type `shell:programs`, and press Enter. Remove only the Lofyn shortcut that points to this installation (check Properties if unsure). You can also unpin Lofyn from the taskbar or Start menu.
+4. Open File Explorer, locate the Lofyn project folder that you extracted or cloned, and delete that folder after checking its contents. This removes the code, the project's isolated Python environment (`.venv`), local databases, app-managed document copies, indexes, settings and logs stored in that folder.
+5. If you no longer need them, delete the original downloaded Lofyn ZIP and any other Lofyn copies or backups. You may remove the deleted Lofyn items from the Recycle Bin if you are sure you no longer need them.
+
+Your original files outside Lofyn are not part of the project folder. Deleting this installation does not normally remove Ollama models or system-wide software.
+
+### B. Optional: remove AI models and shared software
+
+Ollama and its downloaded models are shared with other local AI applications. **Skip this part if you use them elsewhere or want to keep your models.**
+
+Before uninstalling Ollama, make sure it is running and open PowerShell to see installed models:
+
+```powershell
+ollama list
+```
+
+For example, to remove a model you no longer want:
+
+```powershell
+ollama rm qwen2.5:3b
+```
+
+Replace the example tag with the exact name from the list. Repeat only for models you actually want to remove. If you no longer use document search in any app that depends on the embedding model, you can remove it too:
+
+```powershell
+ollama rm nomic-embed-text
+```
+
+Once you have finished removing unwanted models, close Ollama from its system tray menu. If you installed Ollama exclusively for Lofyn and no longer want it, open **Windows Settings > Apps > Installed apps**, find **Ollama**, and choose **Uninstall**. You can similarly uninstall the specific standalone Python version installed solely for Lofyn if you know no other tool uses it. Keep Microsoft Edge WebView2 installed; Windows and other applications may depend on it.
+
+After uninstalling Ollama, you may inspect these locations in File Explorer for remaining Ollama files. Do not remove them unless you want to delete all their contents and are sure no other installation or app needs them:
+
+- `%USERPROFILE%\.ollama` — Ollama's usual user data and default model storage.
+- `%LOCALAPPDATA%\Ollama` — Ollama logs and local application files.
+
+If you set `OLLAMA_MODELS` to store model files elsewhere, check that custom location separately. Do not delete a shared drive or parent folder. See [Ollama's storage documentation](https://docs.ollama.com/faq) and [CLI reference](https://docs.ollama.com/cli).
+
+If you used Lofyn's browser fallback, your browser may retain local preferences, cache and history. You can clear data for the matching local site in browser settings; do not clear unrelated sites or another application sharing the same local origin.
+
+This is normal application removal, not forensic data erasure. Files may remain in backups, synced folders, other installations or system logs. Removing Lofyn does not require deleting shared system components.
 
 ## Limitations
 
