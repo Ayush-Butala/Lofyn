@@ -104,18 +104,38 @@ See the [model guide](models/README.md) before choosing large models. Download s
 
 ## Installation (Windows)
 
-Use the following steps in order. Do not run the experimental EXE installer for this release.
+**No programming knowledge, Git account or paid AI subscription is required.** You can download Lofyn as a ZIP file and follow the same setup as developers.
 
-### 1. Download the project
+Before you start:
 
-If you do not use Git, open the [Lofyn GitHub repository](https://github.com/Ayush-Butala/Lofyn), select **Code → Download ZIP**, extract the archive into a folder you intend to keep, and open PowerShell in the extracted project folder (the one containing `requirements.txt` and `README.md`).
+- This release is intended for Windows 11 x64. Broader Windows, macOS and Linux support is not yet validated.
+- Allow internet access for the first setup and model downloads, and have sufficient free disk space.
+- Around 8 GB RAM is a starting point for small models; for around 12 GB, we suggest `qwen2.5:3b`. See the [model guide](models/README.md).
+- This is a source release. The experimental EXE installer is not supported.
 
-Alternatively, if Git is installed:
+### 1. Download Lofyn
+
+Choose **one** of these options. You do not need both.
+
+#### Option A — Download ZIP (recommended if you don't use Git)
+
+1. Open the [Lofyn GitHub repository](https://github.com/Ayush-Butala/Lofyn).
+2. Click the green **Code** button, then **Download ZIP**. Or use the [direct ZIP download](https://github.com/Ayush-Butala/Lofyn/archive/refs/heads/main.zip).
+3. Open your Downloads folder, right-click the ZIP file and select **Extract All**.
+4. Open the extracted folder and move it somewhere you want to keep Lofyn permanently. Do not run setup from inside the ZIP.
+5. Open the actual project folder containing `README.md`, `requirements.txt` and the `installer` folder. This may be a second folder inside the extracted folder.
+6. Click the address bar at the top of File Explorer. Type `powershell` and press Enter. A PowerShell window opens in that folder.
+
+#### Option B — Clone with Git (if you already have Git installed)
+
+Open PowerShell in the folder where you want to keep the project, then run:
 
 ```powershell
 git clone https://github.com/Ayush-Butala/Lofyn.git
 cd Lofyn
 ```
+
+**Both options continue with Step 2.** Keep the PowerShell window open. For each command below, copy the entire line, paste it into PowerShell, and press Enter. Run one step at a time and wait until it finishes successfully.
 
 ### 2. Prepare the local AI engine and Python environment
 
@@ -123,50 +143,58 @@ cd Lofyn
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\installer\lofyn_setup.ps1 -Install
 ```
 
-The script creates or reuses the project-specific `.venv`, checks pinned Python dependencies, checks Ollama, and attempts to install missing components. Compatible existing components are reused. Installation may take several minutes and may request your approval. If WinGet is not available or a prerequisite installation fails, install the missing component from its official source and retry:
+This prepares Python and the required packages, and checks Ollama, the software that runs your AI models. It reuses compatible existing components and attempts to install missing prerequisites. Downloads may take several minutes and setup may ask for approval.
 
-- [Python for Windows](https://www.python.org/downloads/windows/)
-- [Ollama](https://ollama.com/download)
+If automatic installation of a prerequisite fails, use the official download for [Python for Windows](https://www.python.org/downloads/windows/) or [Ollama](https://ollama.com/download) as applicable, then repeat Step 2.
 
-### 3. Prepare the desktop runtime
+The execution-policy option applies only to the PowerShell process running the script. It does not permanently change your computer's policy. Review and run scripts only from sources you trust.
+
+### 3. Prepare the desktop application
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\installer\lofyn_desktop_setup.ps1 -Install
 ```
 
-This checks the native desktop dependencies, including WebView2. If WebView2 cannot be installed automatically, use the [official Microsoft WebView2 download](https://developer.microsoft.com/microsoft-edge/webview2/).
+This prepares the components required to open Lofyn in its own desktop window. If WebView2 installation fails, use the [official Microsoft WebView2 download](https://developer.microsoft.com/microsoft-edge/webview2/) and retry Step 3.
 
-### 4. Select your AI models
+### 4. Choose and download your AI models
 
 ```powershell
 powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\installer\lofyn_models.ps1 -Install -RequireSelection
 ```
 
-A model selection window will show compatible catalogue suggestions, approximate download sizes and hardware guidance. Choose at least one chat model and a default model. Existing models are reused; missing selections and the required document embedding model are downloaded. For approximately 12 GB RAM, start with `qwen2.5:3b`.
+1. Wait for the model selection window to appear.
+2. Choose at least one chat model from the suggestions for your RAM.
+3. Choose a default model, then confirm the selection.
+4. Wait until the model downloads and checks finish.
 
-Some machines may need manual troubleshooting. Check the terminal output, finish each step successfully before continuing, and allow downloads to complete. The execution-policy option applies to that PowerShell process; it does not permanently change your system's policy. Run scripts only from a source you trust.
+Start with just one chat model. For around 8 GB RAM, try `qwen2.5:1.5b`. For around 12 GB RAM, try `qwen2.5:3b`. Larger models need more memory and storage. See the [full model guide](models/README.md) for coding, reasoning and optional less-filtered models.
 
-### 5. Create the desktop shortcut
+The setup also downloads the required document embedding model, if missing. Existing models are reused. Do not close the setup while a download is in progress. If a step fails, read its displayed error and records under `data/setup_logs/` before trying again. An interrupted download can be retried by repeating Step 4.
+
+### 5. Create a desktop shortcut
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\installer\create_lofyn_shortcut.ps1
 ```
 
-Launch **Lofyn** from the desktop or Start menu. There is no need to open PowerShell for everyday use. Close Lofyn when finished; the launcher stops its own backend. Ollama can continue as a shared local engine.
+**You're ready!** Find Lofyn on your desktop and double-click its icon. You can close the PowerShell window after setup has completed. You do not need to repeat the installation steps every time you open Lofyn.
 
-You can also launch the app from the project root:
+Once setup is complete, supported chat and document workflows run offline. Closing Lofyn stops the backend it owns; Ollama remains a shared local engine.
+
+If the shortcut fails, open PowerShell in the project folder as in Step 1 and try launching the desktop app manually:
 
 ```powershell
 .\.venv\Scripts\python.exe .\launcher\lofyn_launcher.py
 ```
 
-If the native window cannot start, the launcher includes a browser fallback:
+If the native window cannot start, try the browser fallback:
 
 ```powershell
 .\.venv\Scripts\python.exe .\launcher\lofyn_launcher.py --browser
 ```
 
-Do not start a second backend while the desktop launcher owns port 8000.
+Do not start a second backend while another Lofyn instance owns port 8000.
 
 ## Using Lofyn
 
@@ -186,7 +214,49 @@ Examples tested include text-based PDFs, plain text, Markdown and Python project
 
 ### Changing or adding models
 
-You can install several models and switch between available chat models. Run the model selection command again or use Ollama directly, then refresh the application/model list. The required embedding model is used internally for search and is not a chat choice. The [model guide](models/README.md) contains the full catalogue and manual download instructions.
+**I want to switch to a model I already downloaded.**
+
+Open Lofyn, click the Model dropdown at the top right of the workspace, and select an installed chat model. No setup commands are needed.
+
+**I want to download another model or retry an incomplete download.**
+
+Open the Lofyn folder in File Explorer, type `powershell` in the address bar, and press Enter. Run Step 4 again:
+
+```powershell
+powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\installer\lofyn_models.ps1 -Install -RequireSelection
+```
+
+Choose the additional models you want, confirm the default, and wait for setup to finish. Existing downloads are reused where available. You do not have to download all models or reinstall the application. Reopen Lofyn or refresh its model list.
+
+**I know the exact Ollama model tag and want to install it manually.**
+
+With Ollama installed and running, open PowerShell. For example, to add a small coding model:
+
+```powershell
+ollama pull qwen2.5-coder:3b
+```
+
+This is an example, not a required download. Find other exact tags, estimated RAM requirements and official links in the [model guide](models/README.md). Refresh the model list or reopen Lofyn after downloading. Models outside our catalogue are not all tested.
+
+**I want to see what models are installed.**
+
+```powershell
+ollama list
+```
+
+**I want to free up storage by removing a model.**
+
+First close Lofyn, then run this example only if you actually want to remove that model:
+
+```powershell
+ollama rm qwen2.5-coder:3b
+```
+
+Replace the example tag with the exact model you want to remove. This removes shared Ollama model files, which can affect other Ollama applications, but does not delete your conversations. Keep at least one chat model and do not remove `nomic-embed-text` if you want document analysis. The embedding model does not appear as a chat choice.
+
+**I want to use Lofyn without internet.**
+
+Complete the initial software and model downloads first. After that, open Lofyn normally; supported local chat, document analysis and conversation history do not require an online AI service.
 
 ### Optional less-filtered models
 
