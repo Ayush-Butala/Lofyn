@@ -188,6 +188,12 @@ Examples tested include text-based PDFs, plain text, Markdown and Python project
 
 You can install several models and switch between available chat models. Run the model selection command again or use Ollama directly, then refresh the application/model list. The required embedding model is used internally for search and is not a chat choice. The [model guide](models/README.md) contains the full catalogue and manual download instructions.
 
+### Optional less-filtered models
+
+Lofyn also offers optional Dolphin-family models: TinyDolphin, Dolphin Phi, Dolphin Mistral, DolphinCoder, Dolphin Llama 3, Dolphin 3, Dolphin Mixtral and MegaDolphin. Several are described by their publishers as uncensored or designed for reduced filtering.
+
+The [Dolphin model guide](models/README.md#dolphin-model-family-optional) covers all eight families (11 primary size variants), from lightweight 8 GB systems to high-memory workstations. Select an appropriate model in the setup window or install its exact tag using Ollama. These models are not default recommendations and have not been benchmarked in Lofyn. Less filtering does not guarantee unrestricted answers, correctness or safety.
+
 ## How it works
 
 ```text

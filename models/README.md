@@ -33,6 +33,8 @@ Links lead to the corresponding official Ollama model family. Sizes and RAM esti
 | [`llama3.2:1b`](https://ollama.com/library/llama3.2) | General | 1.3 | 7.5 | Lightweight everyday conversations | Small model; may struggle with complex analysis. |
 | [`qwen2.5-coder:1.5b`](https://ollama.com/library/qwen2.5-coder) | Coding | 0.986 | 7.5 | Small coding tasks and explanations | Specialized coding model; verify generated code. |
 | [`deepseek-r1:1.5b`](https://ollama.com/library/deepseek-r1) | Reasoning | 1.1 | 7.5 | Math, logic and multi-step reasoning | Reasoning model; output handling and performance require Lofyn integration testing. |
+| [`dolphin-phi:2.7b`](https://ollama.com/library/dolphin-phi) | Less filtered | 1.6 | 7.5 | Basic conversation and short prompts | Small Phi-based model; the listed tag has a 2K context window. Optional; not benchmarked in Lofyn. |
+| [`tinydolphin:1.1b`](https://ollama.com/library/tinydolphin) | Less filtered | 0.637 | 7.5 | Lightweight experimental chat | TinyLlama-based Dolphin experiment; limited capability. Optional; not benchmarked in Lofyn. |
 | [`qwen2.5:3b`](https://ollama.com/library/qwen2.5) | General | 1.9 | 11 | General chat and document analysis | Lofyn release benchmark model; can still make mistakes or omit citations. |
 | [`llama3.2:3b`](https://ollama.com/library/llama3.2) | General | 2 | 11 | Everyday chat and writing | Alternative to Qwen. |
 | [`qwen2.5-coder:3b`](https://ollama.com/library/qwen2.5-coder) | Coding | 1.9 | 11 | Programming, debugging and code explanation | Specialized coding model; verify generated code. |
@@ -41,15 +43,50 @@ Links lead to the corresponding official Ollama model family. Sizes and RAM esti
 | [`gemma3:4b`](https://ollama.com/library/gemma3) | General | 3.4 | 15 | Writing, summarization and multilingual chat | Lofyn supports text workflows; image input is not part of this release. |
 | [`qwen2.5-coder:7b`](https://ollama.com/library/qwen2.5-coder) | Coding | 4.7 | 15 | More complex code reasoning and edits | Specialized coding model; verify generated code. |
 | [`deepseek-r1:7b`](https://ollama.com/library/deepseek-r1) | Reasoning | 4.7 | 15 | Math, logic and multi-step reasoning | Reasoning model; output handling and performance require Lofyn integration testing. |
-| [`dolphin-mistral:7b`](https://ollama.com/library/dolphin-mistral) | Less filtered | 4.1 | 15 | Community uncensored chat and coding model | Optional, less filtered model; can generate inappropriate or unreliable content. Not recommended as a default. |
+| [`dolphin-llama3:8b`](https://ollama.com/library/dolphin-llama3) | Less filtered | 4.7 | 15 | Conversation, instructions and coding | Dolphin 2.9 based on Llama 3. Optional; not benchmarked in Lofyn. |
+| [`dolphin-mistral:7b`](https://ollama.com/library/dolphin-mistral) | Less filtered | 4.1 | 15 | General chat and coding | Mistral-based less-filtered model. Optional; not benchmarked in Lofyn. |
+| [`dolphin3:8b`](https://ollama.com/library/dolphin3) | Less filtered | 4.9 | 15 | General chat, coding and mathematics | Dolphin 3 based on Llama 3.1; Lofyn's context budget still applies. Optional; not benchmarked in Lofyn. |
+| [`dolphincoder:7b`](https://ollama.com/library/dolphincoder) | Less filtered | 4.2 | 15 | Programming and debugging | StarCoder2-based coding fine-tune. Optional; not benchmarked in Lofyn. |
 | [`qwen2.5:14b`](https://ollama.com/library/qwen2.5) | General | 9 | 23 | Larger general-purpose model | CPU generation may be slow. |
 | [`gemma3:12b`](https://ollama.com/library/gemma3) | General | 8.2 | 23 | Larger writing and summarization tasks | Lofyn supports text workflows; image input is not part of this release. |
 | [`qwen2.5-coder:14b`](https://ollama.com/library/qwen2.5-coder) | Coding | 9 | 23 | Larger coding and debugging tasks | Specialized coding model; verify generated code. |
 | [`deepseek-r1:14b`](https://ollama.com/library/deepseek-r1) | Reasoning | 9 | 23 | Math, logic and multi-step reasoning | Reasoning model; output handling and performance require Lofyn integration testing. |
+| [`dolphincoder:15b`](https://ollama.com/library/dolphincoder) | Less filtered | 9.1 | 23 | Larger programming tasks | StarCoder2-based coding fine-tune; may be slow on CPU. Optional; not benchmarked in Lofyn. |
 | [`gemma3:27b`](https://ollama.com/library/gemma3) | General | 17 | 47 | Large general-purpose writing and analysis | Suitable GPU recommended; image input not supported by Lofyn. |
+| [`dolphin-mixtral:8x7b`](https://ollama.com/library/dolphin-mixtral) | Less filtered | 26 | 47 | Advanced programming tasks | Mixture-of-experts model; substantial memory needed. Optional; not benchmarked in Lofyn. |
 | [`qwen2.5:32b`](https://ollama.com/library/qwen2.5) | General | 20 | 60 | Complex general-purpose text tasks | Large model; a suitable GPU is strongly recommended. |
 | [`qwen2.5-coder:32b`](https://ollama.com/library/qwen2.5-coder) | Coding | 20 | 60 | Advanced coding and code reasoning | Specialized coding model; verify generated code. |
 | [`deepseek-r1:32b`](https://ollama.com/library/deepseek-r1) | Reasoning | 20 | 60 | Math, logic and multi-step reasoning | Reasoning model; output handling and performance require Lofyn integration testing. |
+| [`dolphin-llama3:70b`](https://ollama.com/library/dolphin-llama3) | Less filtered | 40 | 60 | Larger general-purpose tasks | Large model; suitable GPU acceleration recommended. Optional; not benchmarked in Lofyn. |
+| [`dolphin-mixtral:8x22b`](https://ollama.com/library/dolphin-mixtral) | Less filtered | 80 | 120 | Large coding and general tasks | Mixture-of-experts model; workstation-class memory required. Optional; not benchmarked in Lofyn. |
+| [`megadolphin:120b`](https://ollama.com/library/megadolphin) | Less filtered | 68 | 120 | Large experimental chat model | Interleaved Dolphin model; workstation-class memory required. Optional; not benchmarked in Lofyn. |
+
+## Dolphin model family (optional)
+
+Dolphin is a family of locally runnable models. Several publishers describe their Dolphin fine-tunes as uncensored or designed for reduced filtering; this does not guarantee that every request will be answered. TinyDolphin and MegaDolphin are experimental models. These options may produce inaccurate or inappropriate responses, and are not recommended defaults. None has been benchmarked in Lofyn.
+
+### Choose Dolphin by RAM
+
+| Nominal RAM tier | Additional Dolphin choices |
+| --- | --- |
+| 8 GB | `tinydolphin:1.1b`, `dolphin-phi:2.7b` |
+| 16 GB | `dolphin-mistral:7b`, `dolphincoder:7b`, `dolphin-llama3:8b`, `dolphin3:8b` |
+| 24 GB | `dolphincoder:15b` |
+| 48 GB | `dolphin-mixtral:8x7b` |
+| 64 GB | `dolphin-llama3:70b` |
+| 128 GB | `megadolphin:120b`, `dolphin-mixtral:8x22b` |
+
+Higher RAM tiers also include the smaller models. These tiers and the detected-memory cutoffs in the full catalogue are conservative estimates, not measured requirements. Large models need substantial memory and disk space; appropriate GPU acceleration is recommended. Actual memory usage depends on quantization, context, hardware and other running applications. Download size is not the RAM requirement.
+
+All eight main Ollama Dolphin families and their primary size tags are listed in the full catalogue above, with official links and download sizes. Version-specific and quantization-specific aliases are not duplicated. The [Ollama model library](https://ollama.com/search?q=dolphin) has further variants; check their individual terms and requirements. Model capabilities are not a guarantee that Lofyn exposes every feature.
+
+To manually add one optional model, for example:
+
+```powershell
+ollama pull dolphin-phi:2.7b
+```
+
+Refresh the model list or reopen Lofyn. You can keep multiple models installed and switch between them without downloading every model in the table.
 
 ## Required embedding model
 

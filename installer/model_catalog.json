@@ -5,7 +5,8 @@
     "MinRamGiB is a conservative Lofyn estimate of physical RAM, not a guarantee or an official hardware requirement.",
     "Allow memory for Windows, the application, model runtime and context. GPU acceleration and speed vary.",
     "Only qwen2.5:3b has recorded Lofyn release benchmarks. All other models are suggested options, not verified compatibility claims.",
-    "Manufacturer model capabilities may exceed those implemented by Lofyn. Follow each model's license."
+    "Manufacturer model capabilities may exceed those implemented by Lofyn. Follow each model's license.",
+    "Dolphin entries are optional, unbenchmarked primary size tags; RAM cutoffs are conservative estimates, not measured requirements."
   ],
   "Embedding": {
     "Tag": "nomic-embed-text",
@@ -248,15 +249,125 @@
       "OfficialUrl": "https://ollama.com/library/gemma3"
     },
     {
+      "Tag": "tinydolphin:1.1b",
+      "Category": "Less filtered",
+      "SizeGB": 0.637,
+      "MinRamGiB": 7.5,
+      "BestFor": "Lightweight experimental chat",
+      "Preferred": false,
+      "Benchmarked": false,
+      "Notes": "TinyLlama-based Dolphin experiment; limited capability. Optional; not benchmarked in Lofyn.",
+      "OfficialUrl": "https://ollama.com/library/tinydolphin"
+    },
+    {
+      "Tag": "dolphin-phi:2.7b",
+      "Category": "Less filtered",
+      "SizeGB": 1.6,
+      "MinRamGiB": 7.5,
+      "BestFor": "Basic conversation and short prompts",
+      "Preferred": false,
+      "Benchmarked": false,
+      "Notes": "Small Phi-based model; the listed tag has a 2K context window. Optional; not benchmarked in Lofyn.",
+      "OfficialUrl": "https://ollama.com/library/dolphin-phi"
+    },
+    {
       "Tag": "dolphin-mistral:7b",
       "Category": "Less filtered",
       "SizeGB": 4.1,
       "MinRamGiB": 15,
-      "BestFor": "Community uncensored chat and coding model",
+      "BestFor": "General chat and coding",
       "Preferred": false,
       "Benchmarked": false,
-      "Notes": "Optional, less filtered model; can generate inappropriate or unreliable content. Not recommended as a default.",
+      "Notes": "Mistral-based less-filtered model. Optional; not benchmarked in Lofyn.",
       "OfficialUrl": "https://ollama.com/library/dolphin-mistral"
+    },
+    {
+      "Tag": "dolphincoder:7b",
+      "Category": "Less filtered",
+      "SizeGB": 4.2,
+      "MinRamGiB": 15,
+      "BestFor": "Programming and debugging",
+      "Preferred": false,
+      "Benchmarked": false,
+      "Notes": "StarCoder2-based coding fine-tune. Optional; not benchmarked in Lofyn.",
+      "OfficialUrl": "https://ollama.com/library/dolphincoder"
+    },
+    {
+      "Tag": "dolphin-llama3:8b",
+      "Category": "Less filtered",
+      "SizeGB": 4.7,
+      "MinRamGiB": 15,
+      "BestFor": "Conversation, instructions and coding",
+      "Preferred": false,
+      "Benchmarked": false,
+      "Notes": "Dolphin 2.9 based on Llama 3. Optional; not benchmarked in Lofyn.",
+      "OfficialUrl": "https://ollama.com/library/dolphin-llama3"
+    },
+    {
+      "Tag": "dolphin3:8b",
+      "Category": "Less filtered",
+      "SizeGB": 4.9,
+      "MinRamGiB": 15,
+      "BestFor": "General chat, coding and mathematics",
+      "Preferred": false,
+      "Benchmarked": false,
+      "Notes": "Dolphin 3 based on Llama 3.1; Lofyn's context budget still applies. Optional; not benchmarked in Lofyn.",
+      "OfficialUrl": "https://ollama.com/library/dolphin3"
+    },
+    {
+      "Tag": "dolphincoder:15b",
+      "Category": "Less filtered",
+      "SizeGB": 9.1,
+      "MinRamGiB": 23,
+      "BestFor": "Larger programming tasks",
+      "Preferred": false,
+      "Benchmarked": false,
+      "Notes": "StarCoder2-based coding fine-tune; may be slow on CPU. Optional; not benchmarked in Lofyn.",
+      "OfficialUrl": "https://ollama.com/library/dolphincoder"
+    },
+    {
+      "Tag": "dolphin-mixtral:8x7b",
+      "Category": "Less filtered",
+      "SizeGB": 26,
+      "MinRamGiB": 47,
+      "BestFor": "Advanced programming tasks",
+      "Preferred": false,
+      "Benchmarked": false,
+      "Notes": "Mixture-of-experts model; substantial memory needed. Optional; not benchmarked in Lofyn.",
+      "OfficialUrl": "https://ollama.com/library/dolphin-mixtral"
+    },
+    {
+      "Tag": "dolphin-llama3:70b",
+      "Category": "Less filtered",
+      "SizeGB": 40,
+      "MinRamGiB": 60,
+      "BestFor": "Larger general-purpose tasks",
+      "Preferred": false,
+      "Benchmarked": false,
+      "Notes": "Large model; suitable GPU acceleration recommended. Optional; not benchmarked in Lofyn.",
+      "OfficialUrl": "https://ollama.com/library/dolphin-llama3"
+    },
+    {
+      "Tag": "megadolphin:120b",
+      "Category": "Less filtered",
+      "SizeGB": 68,
+      "MinRamGiB": 120,
+      "BestFor": "Large experimental chat model",
+      "Preferred": false,
+      "Benchmarked": false,
+      "Notes": "Interleaved Dolphin model; workstation-class memory required. Optional; not benchmarked in Lofyn.",
+      "OfficialUrl": "https://ollama.com/library/megadolphin"
+    },
+    {
+      "Tag": "dolphin-mixtral:8x22b",
+      "Category": "Less filtered",
+      "SizeGB": 80,
+      "MinRamGiB": 120,
+      "BestFor": "Large coding and general tasks",
+      "Preferred": false,
+      "Benchmarked": false,
+      "Notes": "Mixture-of-experts model; workstation-class memory required. Optional; not benchmarked in Lofyn.",
+      "OfficialUrl": "https://ollama.com/library/dolphin-mixtral"
     }
   ]
 }
