@@ -317,3 +317,63 @@ def build_adaptive_context_messages(
         return baseline
 
     return expanded
+
+
+def build_continuation_tail_context(
+    baseline: dict,
+    system_messages: list[dict],
+    history: list[dict],
+    current_message: dict,
+    context_window: int,
+    output_tokens: int,
+    safety_margin: int,
+) -> dict:
+    """Recover a recent answer's tail for continuation when its full turn won't fit."""
+    if baseline["history"]["selected_turns"] or not history:
+        return baseline
+    if history[-1]["role"] != "assistant":
+        return baseline
+    turns = group_conversation_turns(history)
+    if not turns:
+        return baseline
+    last = turns[-1]
+    answer = "\n\n".join(
+        item["content"] for item in last if item["role"] == "assistant"
+    )
+    # Strip Lofyn's own appended notice, not arbitrary model text.
+    marker = "\n\n**Response notice:** The response reached its generation limit. "
+    if marker in answer:
+        prefix, tail = answer.rsplit(marker, 1)
+        for notice in (
+            "Ask a more specific question for additional details.",
+            "Ask me to continue from the last point, or ask a more specific question.",
+        ):
+            if tail == notice or tail.startswith(notice + "\n\n**Retrieval notice:**"):
+                answer = prefix
+                break
+    if not answer.strip():
+        return baseline
+
+    # Try a bounded suffix of the latest answer, retaining the actual last
+    # user turn. The validated topic and source evidence remain mandatory.
+    # Only this model-only copy is shortened; the database is untouched.
+    for size in (1600, 800, 400, 200, 100):
+        excerpt = answer[-size:]
+        if len(answer) > size:
+            excerpt = "[Earlier portion omitted to fit context.]\n" + excerpt
+        clipped_history = [
+            last[0],
+            {"role": "assistant", "content": excerpt},
+        ]
+        candidate = build_adaptive_context_messages(
+            system_messages=system_messages,
+            history=clipped_history,
+            current_message=current_message,
+            context_window=context_window,
+            output_tokens=output_tokens,
+            safety_margin=safety_margin,
+            max_turns=1,
+        )
+        if candidate["history"]["selected_turns"]:
+            return candidate
+    return baseline

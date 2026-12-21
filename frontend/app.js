@@ -74,6 +74,9 @@
   let busyTimer=null,busyStart=0,busyLabel="";
   function refreshLocks(){
     document.querySelectorAll("[data-lock]").forEach(b=>b.disabled=state.busy||b.dataset.blocked==="true");
+    document.querySelectorAll(".continue-btn").forEach(b=>{
+      b.disabled=state.busy||!state.modelReady||!state.documentsReady;
+    });
     modelSelect.disabled=state.busy||!state.modelReady;
     $("send-button").disabled=state.busy||!state.modelReady||!state.documentsReady;
     $("show-tree").disabled=state.busy||!state.modelReady||!state.documentsReady;
@@ -193,7 +196,21 @@
       }
     };
   }
+  function hitGenerationLimit(content){
+    // Recognize the persisted server notice, including older saved answers.
+    const marker="\n\n**Response notice:** The response reached its generation limit. ";
+    const text=String(content??"").replace(/\r\n/g,"\n");
+    const index=text.lastIndexOf(marker);
+    if(index<0)return false;
+    const tail=text.slice(index+marker.length).trimEnd();
+    return [
+      "Ask a more specific question for additional details.",
+      "Ask me to continue from the last point, or ask a more specific question."
+    ].some(notice=>tail===notice||tail.startsWith(notice+"\n\n**Retrieval notice:**"));
+  }
   function addMessage(role,content,{error=false,pending=false,analysis=null,model=null,scroll=true,historical=false}={}){
+    // Never use an old response to continue a newer conversation turn.
+    messages.querySelectorAll(".continue-btn").forEach(b=>b.remove());
     const message=node("article","message "+(role==="user"?"user":"assistant"));
     if(error)message.classList.add("error");
     if(role==="assistant"){
@@ -211,6 +228,17 @@
     if(role==="assistant"&&!error&&!pending){
       const actions=node("div","message-actions");
       actions.append(copyButton(String(content??""),"Copy response"));
+      if(hitGenerationLimit(content)){
+        const button=node("button","copy-btn continue-btn","Continue generating");
+        button.type="button";
+        button.title="Continue this answer with the selected local model and document scope";
+        button.disabled=state.busy||!state.modelReady||!state.documentsReady;
+        button.addEventListener("click",()=>{
+          if(state.busy||button.disabled)return;
+          return sendMessage("Continue from the last point.",{preserveDraft:true});
+        });
+        actions.append(button);
+      }
       message.append(actions);
     }
     messages.append(message);
@@ -532,7 +560,7 @@
   function resizeInput(){
     input.style.height="auto";input.style.height=Math.min(input.scrollHeight,180)+"px";
   }
-  async function sendMessage(text){
+  async function sendMessage(text,{preserveDraft=false}={}){
     const question=String(text||"").trim();
     if(state.busy||!question)return;
     if(!state.modelReady||!modelSelect.value){notice("Choose an installed local model first.",true);return;}
@@ -542,7 +570,7 @@
       const model=modelSelect.value,id=await ensureConversation();
       const folderId=state.folderId;
       showConversation();addMessage("user",question);
-      input.value="";resizeInput();
+      if(!preserveDraft){input.value="";resizeInput();}
       const pending=addMessage("assistant","Thinking…",{pending:true,model});
       try{
         const payload={message:question,model,conversation_id:id};

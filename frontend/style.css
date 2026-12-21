@@ -119,6 +119,8 @@ select {background:var(--surface);border:1px solid var(--border);padding:6px 8px
 .message-actions {display:flex;align-items:center;gap:7px;margin-top:10px}
 .copy-btn {border:1px solid var(--border);background:transparent;color:var(--muted);padding:4px 8px;font-size:11px;display:inline-flex;gap:5px;align-items:center}
 .copy-btn:hover {border-color:var(--accent);color:var(--accent)}
+.continue-btn {color:var(--accent);border-color:var(--accent);font-weight:600}
+.continue-btn:disabled {opacity:.5;cursor:not-allowed}
 .message-content>*:first-child {margin-top:0}
 .message-content>*:last-child {margin-bottom:0}
 .message-content p {margin:0 0 12px}

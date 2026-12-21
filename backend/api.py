@@ -32,6 +32,7 @@ from backend.token_utils import (
 
 from backend.context_manager import (
     build_adaptive_context_messages,
+    build_continuation_tail_context,
 )
 
 from backend.follow_up import prepare_contextual_request
@@ -1744,6 +1745,21 @@ def chat(request: ChatRequest):
             safety_margin=CHAT_SAFETY_MARGIN,
             max_turns=max_history_turns,
         )
+
+        if (
+            follow_up["follow_up_type"] == "continuation"
+            and follow_up["requires_previous_answer"]
+            and context_result["history"]["selected_turns"] == 0
+        ):
+            context_result = build_continuation_tail_context(
+                baseline=context_result,
+                system_messages=system_messages,
+                history=previous_history,
+                current_message=current_message,
+                context_window=CHAT_CONTEXT_WINDOW,
+                output_tokens=generation_budget,
+                safety_margin=CHAT_SAFETY_MARGIN,
+            )
 
     except ValueError:
 

@@ -124,6 +124,7 @@ FOLLOW_UP_PATTERNS = {
         r"(?:continue|go on|keep going|carry on)",
         r"what else",
         r"continue (?:the|your) explanation",
+        r"continue from the last point",
     ),
 }
 
@@ -928,6 +929,14 @@ def prepare_contextual_request(
     result["requires_previous_answer"] = kind in {
         FollowUpType.CONTINUATION, FollowUpType.ELABORATION,
     }
+    if kind == FollowUpType.CONTINUATION:
+        result["generation_query"] += (
+            "\n\nResume from the stopping point in the preceding answer. "
+            "Do not restart or repeat material already answered. "
+            "Ignore any appended application response or retrieval notice. "
+            "If the previous answer is shortened, use the available ending "
+            "and original topic to continue."
+        )
     if (
         result["requires_previous_answer"]
         and not (reference["latest_answer"] or "").strip()
