@@ -31,7 +31,7 @@ from backend.token_utils import (
 )
 
 from backend.context_manager import (
-    build_context_messages,
+    build_adaptive_context_messages,
 )
 
 from backend.follow_up import prepare_contextual_request
@@ -1735,7 +1735,7 @@ def chat(request: ChatRequest):
 
     # Assemble the final model context.
     try:
-        context_result = build_context_messages(
+        context_result = build_adaptive_context_messages(
             system_messages=system_messages,
             history=previous_history,
             current_message=current_message,
@@ -1781,6 +1781,7 @@ def chat(request: ChatRequest):
             conversation_id=conversation_id,
         )
 
+    generation_budget = context_result["budget"]["output_tokens"]
     messages = context_result["messages"]
 
     # Context management diagnostics.
@@ -1859,7 +1860,7 @@ def chat(request: ChatRequest):
         result = requests.post(
             OLLAMA_URL,
             json=payload,
-            timeout=180
+            timeout=600
         )
 
         result.raise_for_status()
@@ -1959,7 +1960,7 @@ def chat(request: ChatRequest):
         answer += (
             "\n\n**Response notice:** "
             "The response reached its generation limit. "
-            "Ask a more specific question for additional details."
+            "Ask me to continue from the last point, or ask a more specific question."
         )
 
     if retrieval_warnings:

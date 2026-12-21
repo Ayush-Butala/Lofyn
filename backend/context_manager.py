@@ -269,3 +269,51 @@ def build_context_messages(
         ),
         "fits_context": True,
     }
+
+
+def build_adaptive_context_messages(
+    system_messages: list[dict],
+    history: list[dict],
+    current_message: dict,
+    context_window: int = 4096,
+    output_tokens: int = 768,
+    safety_margin: int = 256,
+    history_limit: int | None = None,
+    max_turns: int | None = None,
+    max_output_tokens: int = 2048,
+) -> dict:
+    """Use spare estimated context for generation without dropping input."""
+    if max_output_tokens < output_tokens:
+        raise ValueError("Maximum output must be at least the baseline output.")
+
+    common = dict(
+        system_messages=system_messages,
+        history=history,
+        current_message=current_message,
+        context_window=context_window,
+        safety_margin=safety_margin,
+        history_limit=history_limit,
+        max_turns=max_turns,
+    )
+    baseline = build_context_messages(output_tokens=output_tokens, **common)
+    expanded_tokens = min(
+        max_output_tokens,
+        output_tokens + baseline["remaining_context_tokens"],
+    )
+    if expanded_tokens <= output_tokens:
+        return baseline
+
+    # Revalidate with the existing context manager, including its separate
+    # mandatory-input and history estimates. Never sacrifice evidence,
+    # conversation turns or the safety margin to increase response length.
+    try:
+        expanded = build_context_messages(
+            output_tokens=expanded_tokens, **common
+        )
+    except ValueError:
+        return baseline
+
+    if expanded["messages"] != baseline["messages"]:
+        return baseline
+
+    return expanded
