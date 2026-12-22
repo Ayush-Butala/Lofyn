@@ -12,7 +12,7 @@ Originally developed as **AyushAI**, the project was renamed to Lofyn for its pu
 
 **If you find Lofyn useful, consider giving the [GitHub repository a star](https://github.com/Ayush-Butala/Lofyn).** It helps more people discover the project.
 
-[Installation](#installation-windows) · [Using Lofyn](#using-lofyn) · [Model guide](models/README.md) · [Benchmarks](docs/BENCHMARKS.md) · [How it works](#how-it-works) · [Limitations](#limitations) · [Uninstall](#uninstalling-lofyn)
+[Windows setup](#installation-windows) · [macOS / Linux setup](#run-locally-on-macos-or-linux) · [Updating](#updating-lofyn) · [Using Lofyn](#using-lofyn) · [Model guide](models/README.md) · [Benchmarks](docs/BENCHMARKS.md) · [How it works](#how-it-works) · [Limitations](#limitations) · [Changelog](#changelog) · [Uninstall](#uninstalling-lofyn)
 
 ## Screenshots
 
@@ -36,7 +36,8 @@ Originally developed as **AyushAI**, the project was renamed to Lofyn for its pu
 - Index folders, compare multiple documents, inspect project structure, and ask how source files work together.
 - Use source references and analysis details when available, with warnings when evidence or citations are incomplete.
 - Copy complete responses or individual code blocks, and display formatted answers with tables, lists and code.
-- Work in a standalone Windows desktop window with light, dark and system appearance settings.
+- Resume a truncated chat response with **Continue generating** when its generation-limit notice appears. Adaptive generation budgeting allows up to 2,048 output tokens when context space permits.
+- Work in a standalone Windows desktop window with light, dark and system appearance settings. A manual local-browser setup is also available to try on macOS and Linux (experimental).
 - Continue normal supported workflows offline after the required software and models are available locally.
 
 ## Who is Lofyn for?
@@ -71,36 +72,47 @@ Always verify important information and generated code.
 
 Lofyn is intended for people who want a local workspace rather than a cloud-dependent assistant.
 
-| Advantage | What it means |
-| --- | --- |
-| Local inference | Your normal chat and document requests are processed on your computer by Ollama. |
-| Model choice | Select a lightweight general model, a coding model or a reasoning model according to your hardware. |
-| Document-aware chat | Ask about your own files rather than relying only on a language model's pretrained knowledge. |
-| Persistent workspace | Conversations, attached-file information, indexes and local settings remain available between launches. |
-| Lightweight interface | HTML, CSS and JavaScript in a native WebView window; no bundled Electron runtime. |
+| Advantage                          | What it means                                                                                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Local inference                    | Your normal chat and document requests are processed on your computer by Ollama.                             |
+| Model choice                       | Select a lightweight general model, a coding model or a reasoning model according to your hardware.          |
+| Document-aware chat                | Ask about your own files rather than relying only on a language model's pretrained knowledge.                |
+| Persistent workspace               | Conversations, attached-file information, indexes and local settings remain available between launches.      |
+| Lightweight interface              | HTML, CSS and JavaScript in a Windows WebView window or a local browser; no bundled Electron runtime.        |
 | No required hosted AI subscription | Normal supported inference does not require a cloud AI account, an AI API key, or a pay-per-message service. |
-| Inspectable implementation | Backend, retrieval, prompts, model setup and tests are available in this repository. |
+| Inspectable implementation         | Backend, retrieval, prompts, model setup and tests are available in this repository.                         |
 
 Lofyn does not claim better accuracy or speed than every other AI assistant. Hosted models may be substantially faster or more capable, and other local tools may have broader features. Choose Lofyn when local processing, control over models and a document-focused workflow matter more than those trade-offs.
 
 ## Release status
 
-**v0.1.0 — initial Windows source release.**
+**v0.1.1 — adaptive response length and continuation update (December 21, 2026).**
+
+This update increases the available chat generation budget without enlarging the configured context window, and introduces a Continue generating button for truncated responses. See the [changelog](#changelog) and [update instructions](#updating-lofyn).
 
 The desktop application, local chat, model switching, file/folder upload, conversation persistence, taskbar branding and offline operation were exercised on Windows 11 x64. The development/test machine used an Intel Core i5-1135G7 processor, Intel Iris Xe integrated graphics and approximately 12 GB RAM (11.65 GiB detected). The primary evaluated chat model is `qwen2.5:3b`.
 
-The installation method below uses separate setup commands. A single graphical `LofynSetup.exe` installer is **experimental and not supported for this release**; its source is retained for future development. Clean-machine testing and broader platform compatibility remain future work. macOS and Linux are not supported distribution targets in this release.
+The Windows installation method below uses separate setup commands. A single graphical `LofynSetup.exe` installer is **experimental and not supported for this release**; its source is retained for future development. Clean-machine testing and broader platform compatibility remain future work.
+
+| Platform                                    | How to run Lofyn                                    | Status                                 |
+| ------------------------------------------- | --------------------------------------------------- | -------------------------------------- |
+| Windows 11 x64                              | Desktop application or local browser                | Tested on the development machine      |
+| Windows 10 and other Windows configurations | Windows source setup                                | Not validated                          |
+| macOS                                       | Manually start the backend and open a local browser | Experimental; not validated end to end |
+| Linux                                       | Manually start the backend and open a local browser | Experimental; not validated end to end |
+
+The browser setup reuses Lofyn's FastAPI backend, frontend and local Ollama engine. Native macOS and Linux desktop packages, installation scripts and full platform support are not yet provided.
 
 ## System requirements
 
-| Component | Guidance |
-| --- | --- |
-| Operating system | Windows 11, x64; other versions and architectures have not been validated. |
-| RAM | About 8 GB for the smallest catalogue models; around 12 GB is a practical starting point for the recommended 3B model. Larger models need more. |
-| CPU / GPU | A 64-bit processor. A dedicated GPU is not required for the tested small-model workflow; hardware and model determine performance. |
-| Free disk | Allow several GiB for Python and dependencies, plus the selected model downloads, indexes and documents. The setup checks available space. |
-| Software | Compatible 64-bit Python 3.10–3.12, Ollama and Microsoft Edge WebView2 Runtime. The setup scripts can reuse compatible installations and attempt to install missing components using WinGet. |
-| Internet | Required for first-time downloads of missing prerequisites/models. Normal supported use can be offline once setup completes. |
+| Component        | Guidance                                                                                                                                                                                                                                                                                                                          |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Operating system | Windows 11 x64 is the tested platform. macOS and Linux users can try the experimental local-browser setup; other configurations have not been validated.                                                                                                                                                                          |
+| RAM              | About 8 GB for the smallest catalogue models; around 12 GB is a practical starting point for the recommended 3B model. Larger models need more.                                                                                                                                                                                   |
+| CPU / GPU        | A 64-bit processor. A dedicated GPU is not required for the tested small-model workflow; hardware and model determine performance.                                                                                                                                                                                                |
+| Free disk        | Allow several GiB for Python and dependencies, plus the selected model downloads, indexes and documents. The Windows setup checks available space; check it manually on other platforms.                                                                                                                                          |
+| Software         | Compatible 64-bit Python 3.10–3.12 and Ollama. On Windows, the desktop app also requires Microsoft Edge WebView2 Runtime. The Windows setup scripts can reuse compatible installations and attempt to install missing components using WinGet. The experimental macOS/Linux browser setup does not require WebView2 or pywebview. |
+| Internet         | Required for first-time downloads of missing prerequisites/models. Normal supported use can be offline once setup completes.                                                                                                                                                                                                      |
 
 See the [model guide](models/README.md) before choosing large models. Download size is not the same as RAM required to run a model.
 
@@ -110,7 +122,7 @@ See the [model guide](models/README.md) before choosing large models. Download s
 
 Before you start:
 
-- This release is intended for Windows 11 x64. Broader Windows, macOS and Linux support is not yet validated.
+- These desktop setup instructions are intended for Windows 11 x64; broader Windows support is not yet validated. macOS and Linux users should follow the [manual browser setup](#run-locally-on-macos-or-linux) instead.
 - Allow internet access for the first setup and model downloads, and have sufficient free disk space.
 - Around 8 GB RAM is a starting point for small models; for around 12 GB, we suggest `qwen2.5:3b`. See the [model guide](models/README.md).
 - This is a source release. The experimental EXE installer is not supported.
@@ -198,11 +210,139 @@ If the native window cannot start, try the browser fallback:
 
 Do not start a second backend while another Lofyn instance owns port 8000.
 
+## Run locally on macOS or Linux
+
+**Experimental browser-based setup.** Lofyn is not limited to the Windows desktop window: you can try hosting its FastAPI server on your own computer and opening the interface in a normal web browser. The backend, conversation database, document retrieval and Ollama inference remain local. This is not cloud hosting.
+
+Native macOS and Linux packages are not available yet, and these instructions have not been validated end to end on either operating system. Python package availability, CPU architecture, SQLite and Ollama compatibility may vary. The Windows PowerShell scripts, graphical model selector and desktop launcher are not required for this setup. Do not run them on macOS or Linux.
+
+### 1. Install Python and Ollama
+
+- **macOS:** Install a compatible [Python for macOS](https://www.python.org/downloads/macos/) version and [Ollama for macOS](https://ollama.com/download/mac). Open the Ollama app and complete its initial setup. See [Ollama's macOS requirements](https://docs.ollama.com/macos).
+- **Linux:** Install a compatible Python version with virtual environment support (the `venv` package may be separate on some distributions). Follow the [official Ollama Linux installation instructions](https://docs.ollama.com/linux) for your distribution and hardware. Review the installer before running it.
+- Install Git if you want to clone the repository or use Git-based updates. It is optional if you download the project as a ZIP.
+
+Use 64-bit Python 3.10, 3.11 or 3.12 as a starting point. Open Terminal and check:
+
+```bash
+python3 --version
+ollama --version
+```
+
+Make sure `python3` points to a compatible version. If necessary, use the path to your installed compatible interpreter (for example, `python3.12`) in the virtual environment command below.
+
+### 2. Download Lofyn
+
+If you have Git, open Terminal in the folder where you want to keep Lofyn and run:
+
+```bash
+git clone https://github.com/Ayush-Butala/Lofyn.git
+cd Lofyn
+```
+
+Alternatively, [download the ZIP](https://github.com/Ayush-Butala/Lofyn/archive/refs/heads/main.zip), extract it and open Terminal in the extracted project folder. You must be in the folder containing `backend/`, `frontend/` and `requirements.txt` before continuing. You can use `cd` to navigate to that folder.
+
+### 3. Create the Python environment and install backend dependencies
+
+Run the following commands, one at a time:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+```
+
+Install the browser-mode backend packages:
+
+```bash
+python -m pip install -c requirements.txt fastapi uvicorn pydantic requests numpy chromadb onnxruntime pymupdf python-docx python-pptx openpyxl python-multipart rank-bm25
+python -m pip check
+```
+
+The repository's `requirements.txt` was prepared on Windows. Using it as a [pip constraints file](https://pip.pypa.io/en/stable/user_guide/#constraints-files) applies the existing version pins to packages that are actually needed, rather than requesting every Windows-specific or desktop package. This is an experimental alternative to the Windows installer, not a separate validated cross-platform dependency lock. If a pinned package is incompatible with your OS or architecture, report the installation error instead of modifying your system Python or blindly changing package versions.
+
+### 4. Start Ollama and download your local models
+
+Ollama must be running on the same computer. On macOS, open the Ollama app. On Linux, the installed service may already be running. Check:
+
+```bash
+ollama list
+```
+
+If the local server is not running and you are not using the macOS app or a Linux service, start it in a separate terminal:
+
+```bash
+ollama serve
+```
+
+Leave that terminal open. Do not start a second Ollama server if one is already running.
+
+In another terminal, download a chat model and the embedding model used for document search:
+
+```bash
+ollama pull qwen2.5:3b
+ollama pull nomic-embed-text
+```
+
+For a lower-memory machine, use `ollama pull qwen2.5:1.5b` **instead of** the 3B chat model. Choose larger or specialized coding/reasoning models using the [model guide](models/README.md). Existing Ollama model downloads can be reused. An initial download requires internet access.
+
+### 5. Start Lofyn locally
+
+Return to Terminal in your Lofyn project folder, activate your environment if needed and run:
+
+```bash
+source .venv/bin/activate
+python -m uvicorn backend.api:app --host 127.0.0.1 --port 8000
+```
+
+When the terminal indicates the server has started, open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser. Choose one of your installed local chat models. Try a short chat, then a document upload and a follow-up question to check the setup on your machine.
+
+Keep the server terminal open while you use Lofyn. To stop it, press **Ctrl+C** in that terminal. On future launches, start Ollama if needed and repeat only Step 5; you do not need to reinstall Python, dependencies or models each time.
+
+**Local access only:** keep the server bound to `127.0.0.1`. Do not expose the unauthenticated local API to the public internet or your network. Normal supported workflows can run offline once all required software and models have been downloaded.
+
+If the backend fails to start, check the terminal error and report the operating system, CPU architecture, Python version and Ollama version via [GitHub Issues](https://github.com/Ayush-Butala/Lofyn/issues). Do not include private documents or conversation data.
+
+## Updating Lofyn
+
+These instructions update an existing **v0.1.0 source installation to v0.1.1** on the same computer. This update changes application source files only. You do not need to reinstall Python, Ollama, Python packages, AI models or the Windows desktop shortcut.
+
+**Before updating:** close Lofyn and stop any manually started backend. Back up the project's `data/` folder to a safe location. If you have made personal source-code changes, back those up as well.
+
+### If you installed using Git
+
+Open a terminal inside your existing Lofyn project folder and run:
+
+```bash
+git status
+git pull origin main
+```
+
+Run the pull when your working tree is clean; if Git reports local modifications or conflicts, preserve and resolve them before proceeding. Reopen Lofyn using your existing launch method.
+
+### If you downloaded the ZIP
+
+1. [Download the latest ZIP](https://github.com/Ayush-Butala/Lofyn/archive/refs/heads/main.zip).
+2. Extract it into a **separate temporary folder**, not over your existing installation.
+3. Open the newly extracted project and copy its `backend/` and `frontend/` folders into your existing Lofyn project folder. Merge the folders and replace the matching source files when prompted.
+4. If you want the updated documentation and tests as well, copy `README.md`, `test_adaptive_generation_budget.py`, `test_continue_button.py` and `test_continue_button.js` from the new download.
+5. Launch Lofyn from your original shortcut on Windows or restart your local browser server on macOS/Linux.
+
+Do not delete or replace the entire original project folder, `data/` or `.venv/`. Your conversations, attached document copies and indexes remain in the existing project data directory; Ollama models are stored separately.
+
+If the old interface is still visible after restarting, refresh the browser page or fully close and reopen the desktop app.
+
+Future updates may change dependencies, storage or installer files, so always read the update instructions for the target release before applying them.
+
 ## Using Lofyn
 
 ### Chat
 
 Start a conversation, choose an available chat model from the model selector, and type a question. Use the sidebar to find, rename or reopen saved conversations. Copy a response with **Copy response**, or copy a code block separately.
+
+**Long responses:** when the latest answer in a conversation is marked with the generation-limit notice, click **Continue generating** to request the next part using the selected model and document scope. Keep the original scope selected for the best continuity. The previous answer stays saved; the continuation is a separate chat response. If it reaches the limit again, the button can appear again. The button is not shown for normally completed answers or older turns. It also remains available when reopening a conversation whose latest response has the recognized notice.
+
+Adaptive generation budgeting can use spare space in the existing 4,096-token context window for up to 2,048 output tokens on the general/exact/hybrid chat path. Full-document and multi-document analysis use separate generation strategies and budgets.
 
 ### Documents and folders
 
@@ -222,7 +362,7 @@ Open Lofyn, click the Model dropdown at the top right of the workspace, and sele
 
 **I want to download another model or retry an incomplete download.**
 
-Open the Lofyn folder in File Explorer, type `powershell` in the address bar, and press Enter. Run Step 4 again:
+On Windows, open the Lofyn folder in File Explorer, type `powershell` in the address bar, and press Enter. Run Windows installation Step 4 again:
 
 ```powershell
 powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\installer\lofyn_models.ps1 -Install -RequireSelection
@@ -230,11 +370,13 @@ powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\installer\lofyn_m
 
 Choose the additional models you want, confirm the default, and wait for setup to finish. Existing downloads are reused where available. You do not have to download all models or reinstall the application. Reopen Lofyn or refresh its model list.
 
+On macOS or Linux, use the manual Ollama commands below in Terminal instead of the Windows model setup window.
+
 **I know the exact Ollama model tag and want to install it manually.**
 
-With Ollama installed and running, open PowerShell. For example, to add a small coding model:
+With Ollama installed and running, open PowerShell on Windows or Terminal on macOS/Linux. For example, to add a small coding model:
 
-```powershell
+```bash
 ollama pull qwen2.5-coder:3b
 ```
 
@@ -242,7 +384,7 @@ This is an example, not a required download. Find other exact tags, estimated RA
 
 **I want to see what models are installed.**
 
-```powershell
+```bash
 ollama list
 ```
 
@@ -250,7 +392,7 @@ ollama list
 
 First close Lofyn, then run this example only if you actually want to remove that model:
 
-```powershell
+```bash
 ollama rm qwen2.5-coder:3b
 ```
 
@@ -264,12 +406,12 @@ Complete the initial software and model downloads first. After that, open Lofyn 
 
 Lofyn also offers optional Dolphin-family models: TinyDolphin, Dolphin Phi, Dolphin Mistral, DolphinCoder, Dolphin Llama 3, Dolphin 3, Dolphin Mixtral and MegaDolphin. Several are described by their publishers as uncensored or designed for reduced filtering.
 
-The [Dolphin model guide](models/README.md#dolphin-model-family-optional) covers all eight families (11 primary size variants), from lightweight 8 GB systems to high-memory workstations. Select an appropriate model in the setup window or install its exact tag using Ollama. These models are not default recommendations and have not been benchmarked in Lofyn. Less filtering does not guarantee unrestricted answers, correctness or safety.
+The [Dolphin model guide](models/README.md#dolphin-model-family-optional) covers all eight families (11 primary size variants), from lightweight 8 GB systems to high-memory workstations. Select an appropriate model in the Windows setup window or install its exact tag using Ollama on your platform. These models are not default recommendations and have not been benchmarked in Lofyn. Less filtering does not guarantee unrestricted answers, correctness or safety.
 
 ## How it works
 
 ```text
-Desktop window (pywebview / WebView2)
+Windows desktop window (pywebview / WebView2) or local browser
         |
 HTML + CSS + JavaScript interface
         |
@@ -299,20 +441,22 @@ FastAPI backend (local HTTP)
 
 Recent complete conversation turns are selected within an estimated context budget. Follow-up resolution can retain the relevant topic and resolve some references to prior answers or documents. History is not unlimited model memory.
 
+From v0.1.1, general chat, exact retrieval and hybrid retrieval can expand the output budget using unused context while preserving selected evidence, selected conversation turns and the safety margin. For continuation, if the previous full turn cannot fit, the backend can try a bounded excerpt of the ending of the previous answer. Saved history is not shortened by this process.
+
 ## Technology stack
 
-| Layer | Technology |
-| --- | --- |
-| Desktop | Python, pywebview, Microsoft WebView2 |
-| Frontend | HTML, CSS, vanilla JavaScript |
-| Local API | FastAPI, Uvicorn |
-| Inference and embeddings | Ollama, selected local chat models, nomic-embed-text |
-| Conversation database | SQLite |
-| Semantic search | ChromaDB |
-| Keyword search | rank-bm25 (BM25Plus) |
-| Retrieval | Semantic/keyword rank fusion, exact reference routing, focused retrieval |
-| Installation helpers | Windows PowerShell, Python |
-| Testing | pytest, unittest, synthetic local API benchmarks |
+| Layer                    | Technology                                                                                   |
+| ------------------------ | -------------------------------------------------------------------------------------------- |
+| Desktop / browser        | Windows: Python, pywebview, Microsoft WebView2; experimental macOS/Linux: normal web browser |
+| Frontend                 | HTML, CSS, vanilla JavaScript                                                                |
+| Local API                | FastAPI, Uvicorn                                                                             |
+| Inference and embeddings | Ollama, selected local chat models, nomic-embed-text                                         |
+| Conversation database    | SQLite                                                                                       |
+| Semantic search          | ChromaDB                                                                                     |
+| Keyword search           | rank-bm25 (BM25Plus)                                                                         |
+| Retrieval                | Semantic/keyword rank fusion, exact reference routing, focused retrieval                     |
+| Installation helpers     | Windows PowerShell, Python                                                                   |
+| Testing                  | pytest, unittest, JavaScript mock frontend checks, synthetic local API benchmarks            |
 
 ## Repository structure
 
@@ -325,7 +469,8 @@ Lofyn/
   models/README.md     Model selection and hardware guidance
   docs/BENCHMARKS.md   Benchmark procedure and available measured results
   manual_tests/        Manual checks
-  test_*.py            Automated tests
+  test_*.py            Automated Python tests
+  test_continue_button.js  Optional Node.js frontend test (not a runtime dependency)
   benchmark_lofyn.py   Reproducible local benchmark harness
   requirements.txt     Pinned Python dependencies
 ```
@@ -342,7 +487,7 @@ Conversation and document-related data, indexes and application settings are sto
 
 ## Uninstalling Lofyn
 
-You can remove Lofyn whenever you want. The Windows source release does not require a dedicated uninstaller. Choose whether to remove only Lofyn or also its optional shared dependencies and AI models.
+You can remove Lofyn whenever you want. The Windows source release does not require a dedicated uninstaller. Choose whether to remove only Lofyn or also its optional shared dependencies and AI models. macOS/Linux users should skip to [manual browser installation removal](#macos-and-linux-manual-browser-installation).
 
 ### A. Remove Lofyn and its local data
 
@@ -360,7 +505,7 @@ Ollama and its downloaded models are shared with other local AI applications. **
 
 Before uninstalling Ollama, make sure it is running and open PowerShell to see installed models:
 
-```powershell
+```bash
 ollama list
 ```
 
@@ -389,45 +534,75 @@ If you used Lofyn's browser fallback, your browser may retain local preferences,
 
 This is normal application removal, not forensic data erasure. Files may remain in backups, synced folders, other installations or system logs. Removing Lofyn does not require deleting shared system components.
 
+### macOS and Linux (manual browser installation)
+
+Stop the Lofyn server with Ctrl+C. Back up `data/` and any personal files you want to keep. Delete only the Lofyn project directory using your file manager; this removes its local virtual environment and data. Close the local browser tab and optionally clear site data for the corresponding local address. Ollama and its models are separate and shared; keep them if other tools use them. If you intentionally want to remove them, follow the [macOS](https://docs.ollama.com/macos) or [Linux](https://docs.ollama.com/linux) Ollama instructions for your installation method.
+
 ## Limitations
 
 - Output accuracy depends on the selected model and retrieved evidence. Models may hallucinate, miscalculate, repeat themselves, omit citations or produce incorrect code; verify important answers.
 - Limited context windows mean large documents may need staged analysis and older chat turns may be excluded. Coverage and citation diagnostics are not independent verification of correctness or exhaustive semantic analysis.
+- Output length is limited by the available context and generation budget. The v0.1.1 adaptive limit for the general/exact/hybrid chat path is up to 2,048 output tokens when space permits; it does not guarantee that every response can reach that length. Longer answers may need multiple continuations.
+- AI-generated continuations can repeat material, omit details or lose context in long conversations, particularly when only the ending of the previous answer fits. Document scope changes can also affect continuations. The separate full-document and multi-document pipelines are not covered by this adaptive chat budget.
 - This release focuses on supported text workflows. Scanned/image-only PDFs and graphical content may not be extractable without OCR or vision capability, which is not a supported workflow here.
 - Upload limits are 25 MiB per file and up to 100 eligible files / 100 MiB per folder (subject to file eligibility and resources).
 - CPU-only generation and large document analysis may take tens of seconds or longer depending on the machine, the model and the question. Model changes may incur loading time. No universal latency or accuracy guarantee is made.
 - Hardware recommendations are estimates. Installing a model does not establish that it will run well or that its capabilities are fully exposed by Lofyn.
-- Internet browsing, cloud features, autonomous external actions, and a cross-platform one-click installer are not part of the supported v0.1.0 workflow.
-- Broader fresh-machine, model and platform testing is still needed.
+- Internet browsing, cloud features, autonomous external actions, and a cross-platform one-click installer are not part of the supported v0.1.1 workflow.
+- The macOS and Linux manual local-browser setup is experimental, not a validated cross-platform release. Broader fresh-machine, model and platform testing is still needed.
 
 ## Testing and benchmarks
 
 Automated tests cover retrieval, context budgeting, citation normalization, multi-document coverage, follow-ups, database/workspace functionality and the Windows launcher/setup components. The last Windows launcher/model/setup regression suite reported **60 passing tests**. Static or mocked setup tests do not establish reliable fresh-machine installation; the graphical packaging remains experimental.
 
-See [BENCHMARKS.md](docs/BENCHMARKS.md) for the reproducible benchmark method. In the initial single-run benchmark on the development laptop using `qwen2.5:3b`, all 12 API requests completed and all 12 expected factual checks passed. Conversation recall took 3.34 seconds, exact-page retrieval took 6.95 seconds, and targeted multi-document comparison took 36.93 seconds. Total measured benchmark wall time was 145.48 seconds. These are workload-specific observations, not a general accuracy claim.
+For the v0.1.1 response-length and continuation update, the targeted Windows Python regression run reported **75 passing tests and 11 passing subtests** (two FastAPI deprecation warnings). The optional frontend test is runnable with `node test_continue_button.js`; Node.js is not required to use Lofyn. These tests do not establish end-to-end macOS/Linux compatibility.
+
+See [BENCHMARKS.md](docs/BENCHMARKS.md) for the reproducible benchmark method. In the initial single-run benchmark on the development laptop using `qwen2.5:3b`, all 12 API requests completed and all 12 expected factual checks passed. Conversation recall took 3.34 seconds, exact-page retrieval took 6.95 seconds, and targeted multi-document comparison took 36.93 seconds. Total measured benchmark wall time was 145.48 seconds. These are workload-specific observations for the original v0.1.0 configuration, not a general accuracy claim or measured v0.1.1 latency. Longer generation budgets may increase response times; updated benchmarks are planned.
 
 ## Troubleshooting
 
-| Problem | What to try |
-| --- | --- |
-| No local models are listed | Confirm Ollama is running and a chat model is installed; run the model selection step and refresh. |
-| A setup step fails | Read the terminal error and logs under `data/setup_logs/`. Retry that step after resolving its prerequisite. Do not delete an existing environment or data blindly. |
-| Desktop window cannot launch | Check logs under `data/launcher_logs/`, verify WebView2 and the Python environment, or try the browser fallback. |
-| Port 8000 is already in use | Close the other Lofyn instance or the development Uvicorn server. The launcher does not force-stop unrelated services. |
-| Models are slow or out of memory | Close memory-heavy applications, select a smaller model, or shorten the request. |
-| Document answers are incomplete | Check indexing status and scope, ask for a specific section, and verify against the original file. |
+| Problem                                          | What to try                                                                                                                                                                           |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No local models are listed                       | Confirm Ollama is running and a local chat model is installed; run the Windows model selection step or `ollama pull` with the desired tag, then refresh.                              |
+| A setup step fails                               | Read the terminal error and logs under `data/setup_logs/`. Retry that step after resolving its prerequisite. Do not delete an existing environment or data blindly.                   |
+| Desktop window cannot launch                     | Check logs under `data/launcher_logs/`, verify WebView2 and the Python environment, or try the browser fallback.                                                                      |
+| Port 8000 is already in use                      | Close the other Lofyn instance or the development Uvicorn server. The launcher does not force-stop unrelated services.                                                                |
+| Models are slow or out of memory                 | Close memory-heavy applications, select a smaller model, or shorten the request.                                                                                                      |
+| Document answers are incomplete                  | Check indexing status and scope, ask for a specific section, and verify against the original file.                                                                                    |
+| A chat answer reaches its generation limit       | Click **Continue generating** on the latest truncated response, or ask a more specific question.                                                                                      |
+| A macOS/Linux dependency or startup error occurs | Confirm the compatible Python version and active virtual environment, check the terminal error, and report the OS and architecture. Do not run the Windows installer as a workaround. |
 
 ## Roadmap
 
 - Wider installation and model compatibility testing.
 - Reliable graphical Windows installer.
-- macOS and Linux packaging.
-- Improved performance measurement, model management and portable storage workflow.
+- Validate the manual macOS and Linux local-browser setup across architectures, then develop native packaging.
+- Updated benchmarks for adaptive generation, improved model management and portable storage workflow.
+
+## Changelog
+
+### v0.1.1 — December 21, 2026
+
+- Introduced adaptive generation budgeting for general, exact and hybrid chat requests, allowing up to 2,048 output tokens when context space permits.
+- Added **Continue generating** for the latest response containing the generation-limit notice.
+- Improved continuation handling by retaining the relevant previous answer or a bounded ending excerpt when necessary.
+- Preserved the existing configured 4,096-token chat context window and safety margin.
+- Increased the ordinary chat request timeout to accommodate potentially longer local responses.
+- Added automated generation-budget and continuation regression tests.
+
+Special thanks to the early testers who reported premature response truncation.
+
+### v0.1.0 — Initial Windows source release
+
+- Local, offline-capable AI conversations and multiple Ollama model support.
+- Persistent chat history, document and folder analysis, and source-code exploration.
+- Hybrid retrieval, exact references, and full-document/multi-document workflows.
+- Windows desktop launcher, formatted responses, copy controls and light/dark/system themes.
 
 ## Feedback and attribution
 
 Developed by **Ayush Butala**. Issues and reproducible bug reports are welcome through [GitHub Issues](https://github.com/Ayush-Butala/Lofyn/issues). Include the operating system, model tag, relevant error and steps to reproduce; remove private document contents and personal details from logs before sharing.
 
-Lofyn depends on third-party software and models, including Ollama. Those components have their own licenses and terms. 
+Lofyn depends on third-party software and models, including Ollama. Those components have their own licenses and terms.
 
 © 2026 Ayush Butala
