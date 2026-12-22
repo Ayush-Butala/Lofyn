@@ -12,6 +12,12 @@ Originally developed as **AyushAI**, the project was renamed to Lofyn for its pu
 
 **If you find Lofyn useful, consider giving the [GitHub repository a star](https://github.com/Ayush-Butala/Lofyn).** It helps more people discover the project.
 
+> **Coming in v0.2.0?** Hugging Face integration, built-in model
+> discovery and one-click model downloads.
+>
+> ⭐ Star the repository if you'd like to see these features.
+> Community interest will help shape Lofyn's future development.
+
 [Windows setup](#installation-windows) · [macOS / Linux setup](#run-locally-on-macos-or-linux) · [Updating](#updating-lofyn) · [Using Lofyn](#using-lofyn) · [Model guide](models/README.md) · [Benchmarks](docs/BENCHMARKS.md) · [How it works](#how-it-works) · [Limitations](#limitations) · [Changelog](#changelog) · [Uninstall](#uninstalling-lofyn)
 
 ## Screenshots
