@@ -1,5 +1,6 @@
 import uuid
 from pathlib import Path
+from backend.operations import OperationCancelled, check_cancelled, progress
 
 from backend.database import (
     add_document,
@@ -46,7 +47,8 @@ def ingest_folder(folder_id, conversation_id, files):
     successful_files = []
     failed_files = []
 
-    for file in prepared["included_files"]:
+    for number, file in enumerate(prepared["included_files"], 1):
+        progress("Preparing file", file_label=f"{number}/{prepared['included_count']}: {file['relative_path']}")
 
         document_id = str(uuid.uuid4())
 
@@ -80,6 +82,7 @@ def ingest_folder(folder_id, conversation_id, files):
                 relative_path=file["relative_path"]
             )
 
+            check_cancelled()
             update_document_status(
                 document_id,
                 "ready"
@@ -90,6 +93,18 @@ def ingest_folder(folder_id, conversation_id, files):
                 "relative_path": file["relative_path"],
                 "chunks_created": result["chunks_created"]
             })
+
+        except OperationCancelled:
+            if record_created:
+                # A cancelled file is never exposed as ready. Retain the record
+                # and source so the user can remove it normally.
+                update_document_status(document_id, "cancelled")
+                try:
+                    delete_document_vectors(document_id)
+                except Exception:
+                    update_document_status(document_id, "failed")
+                    raise
+            raise
 
         except Exception as error:
 

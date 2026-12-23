@@ -1,3 +1,4 @@
+from backend.operations import check_cancelled
 import re
 import ast
 
@@ -26,6 +27,7 @@ def split_text_into_chunks(
 
     while start < text_length:
 
+        check_cancelled()
         end = min(start + chunk_size, text_length)
 
         if end < text_length:
@@ -37,6 +39,7 @@ def split_text_into_chunks(
             for separator in (
                 "\n\n", "\n", ". ", "? ", "! ", " "
             ):
+                check_cancelled()
                 boundary = text.rfind(
                     separator,
                     search_start,
@@ -92,6 +95,7 @@ def split_structured_text(
         )
 
     for index in range(1, len(sections), 2):
+        check_cancelled()
         header = sections[index].strip()
         content = sections[index + 1].strip()
 
@@ -113,6 +117,7 @@ def split_structured_text(
         )
 
         for chunk in section_chunks:
+            check_cancelled()
             chunks.append(f"{header}\n{chunk}")
 
     return chunks
@@ -161,10 +166,12 @@ def chunk_python_code(
         )
 
         for chunk in section_chunks:
+            check_cancelled()
             chunks.append(f"{header}\n{chunk}")
 
     for node in tree.body:
 
+        check_cancelled()
         if not isinstance(
             node,
             (ast.FunctionDef,
@@ -254,6 +261,7 @@ def split_text_by_lines(
 
     for line in lines:
 
+        check_cancelled()
         line_length = len(line) + 1
 
         # Handle unusually long individual lines.
@@ -294,6 +302,7 @@ def split_text_by_lines(
             # Preserve complete lines in the overlap.
             for previous_line in reversed(current_lines):
 
+                check_cancelled()
                 previous_length = len(previous_line) + 1
 
                 if (

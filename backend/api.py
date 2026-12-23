@@ -8,6 +8,10 @@ import requests
 import uuid
 from backend import model_registry
 from backend.runtime_identity import installation_id
+from backend.operations import (
+    OperationCancelled, OperationMiddleware, registry, check_cancelled,
+    progress, ollama_post,
+)
 
 from backend.folder_processor import prepare_folder_files
 from backend.folder_ingestion import ingest_folder
@@ -101,6 +105,28 @@ from backend.rag import (
 )
 
 app = FastAPI(title="Lofyn API")
+app.add_middleware(OperationMiddleware)
+
+
+@app.post("/api/operations")
+def reserve_operation():
+    return registry.reserve().snapshot()
+
+
+@app.get("/api/operations/{operation_id}")
+def operation_status(operation_id: str):
+    return registry.status(operation_id)
+
+
+@app.post("/api/operations/{operation_id}/cancel")
+def cancel_operation(operation_id: str):
+    return registry.cancel(operation_id)
+
+
+def save_chat_message(*args, **kwargs):
+    check_cancelled()
+    return add_message(*args, **kwargs)
+
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
@@ -488,6 +514,7 @@ def upload_document(
             detail="Conversation not found."
         )
 
+    check_cancelled()
     original_filename = Path(file.filename or "").name
     file_type = Path(original_filename).suffix.lower().lstrip(".")
 
@@ -514,9 +541,11 @@ def upload_document(
     record_created = False
 
     try:
+        progress("Saving file", file_label=original_filename)
         # Save the uploaded file in chunks while enforcing the size limit.
         with open(stored_path, "wb") as destination:
             while True:
+                check_cancelled()
                 chunk = file.file.read(1024 * 1024)
 
                 if not chunk:
@@ -538,6 +567,7 @@ def upload_document(
                 detail="The uploaded file is empty."
             )
 
+        check_cancelled()
         # Register the document in SQLite.
         add_document(
             document_id=document_id,
@@ -559,6 +589,7 @@ def upload_document(
                 filename=original_filename
             )
 
+            check_cancelled()
             update_document_status(document_id, "ready")
 
             return {
@@ -578,7 +609,10 @@ def upload_document(
             except Exception as cleanup_exception:
                 cleanup_error = cleanup_exception
 
-            update_document_status(document_id, "failed")
+            cancelled = isinstance(error, OperationCancelled)
+            update_document_status(document_id, "cancelled" if cancelled and cleanup_error is None else "failed")
+            if cancelled and cleanup_error is None:
+                raise
 
             detail = f"Document indexing failed: {error}"
 
@@ -699,6 +733,7 @@ def upload_folder(
 
         # Save eligible files before starting indexing.
         for file_info in prepared["included_files"]:
+            progress("Saving file", file_label=file_info["relative_path"])
 
             uploaded_file = file_lookup[
                 file_info["original_path"]
@@ -720,6 +755,7 @@ def upload_folder(
             with open(stored_path, "wb") as destination:
 
                 while True:
+                    check_cancelled()
 
                     chunk = uploaded_file.file.read(
                         1024 * 1024
@@ -751,6 +787,7 @@ def upload_folder(
 
                     destination.write(chunk)
 
+        check_cancelled()
         # Register the folder after upload validation.
         add_folder(
             folder_id=folder_id,
@@ -782,13 +819,20 @@ def upload_folder(
             "folder": result
         }
 
+    except OperationCancelled:
+        if folder_created:
+            ready = any(doc["status"] == "ready" for doc in get_folder_documents(folder_id))
+            update_folder_status(folder_id, "partial" if ready else "cancelled")
+        raise
+
     except HTTPException:
         raise
 
     except Exception as error:
 
         if folder_created:
-            update_folder_status(folder_id, "failed")
+            ready = any(doc["status"] == "ready" for doc in get_folder_documents(folder_id))
+            update_folder_status(folder_id, "partial" if ready else "failed")
 
         print(f"Folder upload failed: {error}")
 
@@ -1035,6 +1079,7 @@ def remove_conversation(conversation_id: int):
 
 @app.post("/api/chat", response_model=ChatResponse)
 def chat(request: ChatRequest):
+    progress("Preparing context")
     message = request.message.strip()
 
     if not message:
@@ -1150,7 +1195,7 @@ def chat(request: ChatRequest):
 
     # Save the user's message before requesting an answer.
     try:
-        add_message(conversation_id, "user", message)
+        save_chat_message(conversation_id, "user", message)
 
     except ValueError as error:
         raise HTTPException(
@@ -1195,7 +1240,7 @@ def chat(request: ChatRequest):
 
         if clarification is not None:
             print("RETRIEVAL MODE: clarification")
-            add_message(conversation_id, "assistant", clarification)
+            save_chat_message(conversation_id, "assistant", clarification)
             return ChatResponse(response=clarification, conversation_id=conversation_id)
 
     # -----------------------------------------------------
@@ -1252,7 +1297,7 @@ def chat(request: ChatRequest):
                 + "\n\n".join(structures)
             )
 
-            add_message(
+            save_chat_message(
                 conversation_id,
                 "assistant",
                 answer
@@ -1264,7 +1309,7 @@ def chat(request: ChatRequest):
             )
 
         answer = "No successfully indexed files are available in the selected folder scope."
-        add_message(conversation_id, "assistant", answer)
+        save_chat_message(conversation_id, "assistant", answer)
         return ChatResponse(response=answer, conversation_id=conversation_id)
 
     # -----------------------------------------------------
@@ -1278,7 +1323,7 @@ def chat(request: ChatRequest):
         )
         if selection["document"] is None:
             answer = selection["message"] or "Please specify a document."
-            add_message(conversation_id, "assistant", answer)
+            save_chat_message(conversation_id, "assistant", answer)
             return ChatResponse(response=answer, conversation_id=conversation_id)
 
         selected_model = validate_selected_model(request)
@@ -1288,6 +1333,8 @@ def chat(request: ChatRequest):
             raise HTTPException(status_code=404, detail="The stored document is missing. Please upload it again.")
         except ValueError:
             raise HTTPException(status_code=422, detail="The document has no usable extractable text or is not ready.")
+        except OperationCancelled:
+            raise
         except Exception as error:
             print("DOCUMENT EXTRACTION FAILED:", type(error).__name__)
             raise HTTPException(status_code=500, detail="Could not extract the document text.")
@@ -1306,6 +1353,8 @@ def chat(request: ChatRequest):
             raise HTTPException(status_code=422, detail="Document analysis could not fit the available context or received invalid input.")
         except RuntimeError:
             raise HTTPException(status_code=502, detail="Document analysis could not finish reliably. Try a smaller document or another model.")
+        except OperationCancelled:
+            raise
         except Exception as error:
             print("DOCUMENT ANALYSIS FAILED:", type(error).__name__)
             raise HTTPException(status_code=500, detail="Document analysis failed.")
@@ -1332,7 +1381,7 @@ def chat(request: ChatRequest):
         }
         print("RETRIEVAL MODE:", result["analysis_mode"])
         print("DOCUMENT COVERAGE:", coverage)
-        add_message(conversation_id, "assistant", answer, analysis=analysis)
+        save_chat_message(conversation_id, "assistant", answer, analysis=analysis)
         return ChatResponse(
             response=answer,
             conversation_id=conversation_id,
@@ -1401,6 +1450,8 @@ def chat(request: ChatRequest):
                 )
             )
 
+        except OperationCancelled:
+            raise
         except Exception as error:
 
             print(
@@ -1431,9 +1482,9 @@ def chat(request: ChatRequest):
             )
 
         if analysis is None:
-            add_message(conversation_id, "assistant", answer)
+            save_chat_message(conversation_id, "assistant", answer)
         else:
-            add_message(conversation_id, "assistant", answer, analysis=analysis)
+            save_chat_message(conversation_id, "assistant", answer, analysis=analysis)
 
         return ChatResponse(
             response=answer,
@@ -1474,7 +1525,7 @@ def chat(request: ChatRequest):
                     "I could not retrieve the earlier document section. "
                     "Please specify the filename and section again."
                 )
-                add_message(conversation_id, "assistant", response_text)
+                save_chat_message(conversation_id, "assistant", response_text)
                 return ChatResponse(
                     response=response_text, conversation_id=conversation_id
                 )
@@ -1498,7 +1549,7 @@ def chat(request: ChatRequest):
                             "\n".join(retrieval_warnings)
                         )
 
-                    add_message(
+                    save_chat_message(
                         conversation_id,
                         "assistant",
                         response_text
@@ -1531,12 +1582,14 @@ def chat(request: ChatRequest):
                     "follow-up in the current document scope. Please "
                     "specify the document or section you mean."
                 )
-                add_message(conversation_id, "assistant", response_text)
+                save_chat_message(conversation_id, "assistant", response_text)
                 return ChatResponse(
                     response=response_text,
                     conversation_id=conversation_id,
                 )
 
+        except OperationCancelled:
+            raise
         except Exception as error:
 
             raise HTTPException(
@@ -1576,7 +1629,7 @@ def chat(request: ChatRequest):
                     "\n".join(retrieval_warnings)
                 )
 
-            add_message(
+            save_chat_message(
                 conversation_id,
                 "assistant",
                 response_text
@@ -1771,7 +1824,7 @@ def chat(request: ChatRequest):
             "a smaller document section."
         )
 
-        add_message(
+        save_chat_message(
             conversation_id,
             "assistant",
             response_text
@@ -1791,7 +1844,7 @@ def chat(request: ChatRequest):
             "the model's context window. Please paste the specific "
             "part you want me to continue or modify."
         )
-        add_message(conversation_id, "assistant", response_text)
+        save_chat_message(conversation_id, "assistant", response_text)
         return ChatResponse(
             response=response_text,
             conversation_id=conversation_id,
@@ -1873,7 +1926,8 @@ def chat(request: ChatRequest):
     print("======================================\n")
 
     try:
-        result = requests.post(
+        progress("Generating response")
+        result = ollama_post(requests.post,
             OLLAMA_URL,
             json=payload,
             timeout=600
@@ -1990,7 +2044,7 @@ def chat(request: ChatRequest):
         )
 
     # Save the assistant's response too.
-    add_message(conversation_id, "assistant", answer)
+    save_chat_message(conversation_id, "assistant", answer)
 
     return ChatResponse(
         response=answer,

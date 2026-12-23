@@ -199,7 +199,7 @@ class DesktopLifecycle:
         time.sleep(0.15)
         if not self.runtime.stopped():
             try:
-                self.render("Closing Lofyn. Waiting for active requests to finish...")
+                self.render("Closing Lofyn. Cancelling active work and saving completed data...")
             except Exception:
                 traceback.print_exc()
         while not self.runtime.stopped():

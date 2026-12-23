@@ -1,4 +1,5 @@
 import requests
+from backend.operations import check_cancelled, progress, ollama_post
 
 from backend.full_document import (
     estimate_tokens,
@@ -179,7 +180,8 @@ def generate_document_response(
     print("ESTIMATED INPUT TOKENS:", estimated_input_tokens)
     print("OUTPUT TOKEN BUDGET:", output_tokens)
 
-    response = requests.post(
+    progress("Generating document analysis")
+    response = ollama_post(requests.post,
         OLLAMA_CHAT_URL,
         json=payload,
         timeout=DOCUMENT_ANALYSIS_TIMEOUT,
@@ -392,6 +394,7 @@ def build_map_analysis_messages(
 
     for section in batch["sections"]:
 
+        check_cancelled()
         label = section["section_label"]
 
         if section["total_parts"] > 1:
@@ -539,6 +542,7 @@ def split_batch_for_retry(batch: dict) -> list[dict]:
 
     for retry_index, group in enumerate(groups, start=1):
 
+        check_cancelled()
         text = "".join(
             section["text"]
             for section in group
@@ -620,6 +624,7 @@ def analyze_document_batch_adaptive(
 
             for retry_batch in retry_batches:
 
+                check_cancelled()
                 result["model_calls"] += 1
 
                 try:
@@ -662,6 +667,7 @@ def analyze_document_batch_adaptive(
 
                 for item in retry_results:
 
+                    check_cancelled()
                     labels = ", ".join(
                         item["section_labels"]
                     )
@@ -768,6 +774,7 @@ def analyze_document_map(
     # starting the expensive model calls.
     for batch in batches:
 
+        check_cancelled()
         messages = build_map_analysis_messages(
             question,
             document,
@@ -815,6 +822,7 @@ def analyze_document_map(
 
     for batch in batches:
 
+        check_cancelled()
         result = analyze_document_batch_adaptive(
             question=question,
             document=document,
@@ -990,6 +998,7 @@ def create_reduce_groups(
 
     for note in notes:
 
+        check_cancelled()
         if not note.strip():
             continue
 
@@ -1006,6 +1015,7 @@ def create_reduce_groups(
 
     for note in prepared_notes:
 
+        check_cancelled()
         candidate = current_group + [note]
 
         candidate_tokens = estimate_tokens(
@@ -1056,6 +1066,7 @@ def analyze_document_reduce(
 
     for batch in map_result["batch_results"]:
 
+        check_cancelled()
         labels = ", ".join(
             batch["section_labels"]
         )
@@ -1101,6 +1112,7 @@ def analyze_document_reduce(
 
     while True:
 
+        check_cancelled()
         final_messages = build_reduce_analysis_messages(
             question=question,
             document=document,
@@ -1179,6 +1191,7 @@ def analyze_document_reduce(
             start=1
         ):
 
+            check_cancelled()
             messages = build_reduce_analysis_messages(
                 question=question,
                 document=document,

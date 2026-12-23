@@ -12,6 +12,7 @@ import time
 import chromadb
 import requests
 import re
+from backend.operations import check_cancelled, progress, ollama_post
 
 
 # --------------------------------------------------
@@ -46,7 +47,7 @@ document_collection = chroma_client.get_or_create_collection(
 # --------------------------------------------------
 
 def get_embedding(text):
-    response = requests.post(
+    response = ollama_post(requests.post,
         OLLAMA_EMBED_URL,
         json={
             "model": EMBEDDING_MODEL,
@@ -72,9 +73,10 @@ def get_embeddings(texts, batch_size=16):
 
     for start in range(0, len(texts), batch_size):
 
+        progress(f"Embedding batch {start // batch_size + 1}/{total_batches}")
         batch = texts[start:start + batch_size]
 
-        response = requests.post(
+        response = ollama_post(requests.post,
             OLLAMA_EMBED_URL,
             json={
                 "model": EMBEDDING_MODEL,
@@ -132,6 +134,7 @@ def store_document_chunks(
     metadatas = []
 
     for index in range(len(chunks)):
+        check_cancelled()
 
         metadata = {
             "document_id": document_id,
@@ -153,6 +156,7 @@ def store_document_chunks(
 
         metadatas.append(metadata)
 
+    progress("Saving searchable index")
     document_collection.upsert(
         ids=chunk_ids,
         documents=chunks,
@@ -464,6 +468,7 @@ def index_document(
 ):
     total_start = time.perf_counter()
 
+    progress("Extracting text")
     # Step 1: Extract text.
     extraction_start = time.perf_counter()
 
@@ -479,6 +484,7 @@ def index_document(
             "No readable text found in this document."
         )
 
+    progress("Splitting text into chunks")
     # Step 2: Create chunks.
     chunking_start = time.perf_counter()
 
@@ -492,6 +498,7 @@ def index_document(
     if not chunks:
         raise ValueError("Document produced no text chunks.")
 
+    check_cancelled()
     # Step 3: Generate and store embeddings.
     indexing_start = time.perf_counter()
 

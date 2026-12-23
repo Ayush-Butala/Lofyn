@@ -72,6 +72,63 @@
   $("dismiss-notice").addEventListener("click",clearNotice);
 
   let busyTimer=null,busyStart=0,busyLabel="";
+  let activeJob=null;
+  const stopButton=$("stop-button");
+  function cancelledError(){
+    const error=Error("Operation cancelled.");error.status=409;return error;
+  }
+  function isCancelled(error){
+    return error.status===409&&error.message==="Operation cancelled.";
+  }
+  function checkJob(){
+    if(activeJob?.requested)throw cancelledError();
+  }
+  async function stopJob(){
+    const job=activeJob;
+    if(!job||job.stopping)return;
+    job.requested=true;job.stopping=true;changeBusyLabel("Stopping safely");refreshLocks();
+    if(!job.id)return; // Stop before submission or between files.
+    try{
+      await api("/api/operations/"+job.id+"/cancel",{method:"POST"});
+    }catch(error){
+      if(activeJob!==job)return;
+      job.stopping=false;
+      notice("Could not send the stop request. Try Stop again. "+error.message,true);
+      refreshLocks();
+    }
+  }
+  stopButton.addEventListener("click",stopJob);
+
+  async function operationRequest(url,options){
+    const job=activeJob;
+    if(!job)throw Error("No active operation.");
+    checkJob();
+    const reservation=await api("/api/operations",{method:"POST"});
+    const id=reservation.id;job.id=id;
+    let polling=false;
+    const poll=async()=>{
+      if(polling||activeJob!==job||job.id!==id||job.requested)return;
+      polling=true;
+      try{
+        const status=await api("/api/operations/"+id);
+        if(activeJob===job&&job.id===id&&!job.requested&&status.status==="running"&&status.progress)
+          changeBusyLabel((job.prefix?job.prefix+" · ":"")+status.progress);
+      }catch{}finally{polling=false;}
+    };
+    try{
+      if(job.requested){
+        await api("/api/operations/"+id+"/cancel",{method:"POST"});
+        throw cancelledError();
+      }
+      const headers=new Headers(options.headers||{});
+      headers.set("X-Lofyn-Operation",id);
+      const timer=setInterval(poll,1000);
+      try{return await api(url,{...options,headers});}
+      finally{clearInterval(timer);}
+    }finally{
+      if(job.id===id)job.id=null;
+    }
+  }
   function refreshLocks(){
     document.querySelectorAll("[data-lock]").forEach(b=>b.disabled=state.busy||b.dataset.blocked==="true");
     document.querySelectorAll(".continue-btn").forEach(b=>{
@@ -79,6 +136,10 @@
     });
     modelSelect.disabled=state.busy||!state.modelReady;
     $("send-button").disabled=state.busy||!state.modelReady||!state.documentsReady;
+    $("send-button").hidden=!!activeJob;
+    stopButton.hidden=!activeJob;
+    stopButton.disabled=!activeJob||activeJob.stopping;
+    stopButton.textContent=activeJob?.stopping?"Stopping…":activeJob?.kind==="index"?"Cancel indexing":"Stop generating";
     $("show-tree").disabled=state.busy||!state.modelReady||!state.documentsReady;
     $("folder-select").disabled=state.busy||!state.folders.some(f=>["ready","partial"].includes(f.status));
     $("refresh-docs").disabled=state.busy||state.id===null;
@@ -96,12 +157,16 @@
     refreshLocks();
   }
   function changeBusyLabel(label){busyLabel=label;}
-  async function locked(label,task){
+  async function locked(label,task,kind=null){
     if(state.busy)return;
+    if(kind)activeJob={kind,id:null,requested:false,stopping:false};
     setBusy(true,label);
     try{await task();}
-    catch(error){notice(error.message,true);}
-    finally{setBusy(false);}
+    catch(error){
+      if(isCancelled(error))notice(kind==="index"?"Indexing cancelled. Completed files were kept.":"Generation stopped.");
+      else notice(error.message,true);
+    }
+    finally{activeJob=null;setBusy(false);}
   }
 
   function setDocs(open,remember=true){
@@ -501,13 +566,14 @@
     await locked("Preparing upload",async()=>{
       clearNotice();
       const id=await ensureConversation();
+      checkJob();
       setDocs(true);
       if(selection.isFolder){
         changeBusyLabel("Uploading and indexing folder");
         const form=new FormData();form.append("folder_name",selection.folderName);
         for(const f of selection.files){form.append("files",f,f.name);form.append("relative_paths",selectedFilePath(f,true));}
         let data;
-        try{data=await api("/api/conversations/"+id+"/folders",{method:"POST",body:form});}
+        try{data=await operationRequest("/api/conversations/"+id+"/folders",{method:"POST",body:form});}
         finally{try{await loadDocuments();}catch(err){notice("Could not refresh documents: "+err.message,true);}}
         const folder=data.folder||{};
         if(data.success && folder.folder_id)setFolder(folder.folder_id);
@@ -518,19 +584,25 @@
         let success=0;const failures=[];
         try{
           for(let i=0;i<selection.files.length;i++){
+            checkJob();
             const file=selection.files[i];
+            activeJob.prefix=(i+1)+"/"+selection.files.length;
             changeBusyLabel("Indexing "+(i+1)+"/"+selection.files.length+": "+file.name);
             if(file.size===0||file.size>25*1024*1024){failures.push(file.name+": empty or over 25 MB");continue;}
             const form=new FormData();form.append("file",file,file.name);
-            try{const result=await api("/api/conversations/"+id+"/documents",{method:"POST",body:form});if(result.success)success++;else failures.push(file.name+": indexing not confirmed");}
-            catch(err){failures.push(file.name+": "+err.message);}
+            try{const result=await operationRequest("/api/conversations/"+id+"/documents",{method:"POST",body:form});if(result.success)success++;else failures.push(file.name+": indexing not confirmed");}
+            catch(err){if(isCancelled(err))throw err;failures.push(file.name+": "+err.message);}
+            checkJob();
           }
-        }finally{try{await loadDocuments();}catch(err){failures.push("File list refresh: "+err.message);}}
-        if(success>0)setFolder(""); // standalone uploads lie outside a selected folder
+        }finally{
+          try{await loadDocuments();if(success>0)setFolder("");}
+          catch(err){notice("Could not refresh documents: "+err.message,true);}
+        }
+        // Standalone uploads lie outside a selected folder.
         notice(success+" file"+(success===1?"":"s")+" indexed"+(failures.length?". "+failures.length+" failed: "+failures.slice(0,4).join("; "):"."),failures.length>0);
       }
       input.focus();
-    });
+    },"index");
   }
 
   async function loadModels(){
@@ -568,6 +640,7 @@
     if(question.length>20000){notice("The request exceeds the 20,000-character API limit.",true);return;}
     await locked("Generating response",async()=>{
       const model=modelSelect.value,id=await ensureConversation();
+      checkJob();
       const folderId=state.folderId;
       showConversation();addMessage("user",question);
       if(!preserveDraft){input.value="";resizeInput();}
@@ -575,15 +648,21 @@
       try{
         const payload={message:question,model,conversation_id:id};
         if(folderId)payload.folder_id=folderId;
-        const data=await api("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+        const data=await operationRequest("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
         pending.remove();activateConversation(Number(data.conversation_id));
         addMessage("assistant",data.response,{analysis:data.analysis,model});
       }catch(err){
-        pending.remove();addMessage("assistant","Could not complete the request: "+err.message+" The original request may have been saved; check the conversation before repeating it.",{error:true,model});
+        pending.remove();
+        if(isCancelled(err)){
+          try{await loadConversation(id);}
+          catch(refreshError){notice("Generation stopped, but history could not refresh: "+refreshError.message,true);return;}
+          if(!preserveDraft&&!input.value){input.value=question;resizeInput();}
+          notice("Generation stopped. You can edit your question or send another.");
+        }else addMessage("assistant","Could not complete the request: "+err.message+" The original request may have been saved; check the conversation before repeating it.",{error:true,model});
       }
       try{await loadConversations();}catch(err){notice("Could not refresh history: "+err.message,true);}
       scrollLatest();
-    });
+    },"chat");
     input.focus();
   }
   $("chat-form").addEventListener("submit",e=>{e.preventDefault();sendMessage(input.value);});

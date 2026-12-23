@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 import requests
+from backend.operations import current_operation, cancellable_request
 
 ROOT = Path(__file__).resolve().parent.parent
 SETTINGS_PATH = ROOT / "data" / "lofyn_settings.json"
@@ -34,15 +35,18 @@ def local_session() -> requests.Session:
 
 def request_json(method: str, route: str, *, payload=None, timeout=10) -> dict:
     try:
-        with local_session() as session:
-            response = session.request(
-                method, OLLAMA_BASE + route, json=payload, timeout=timeout,
-                allow_redirects=False,
-            )
-            response.raise_for_status()
-            if response.status_code != 200:
-                raise ModelRegistryError(f"Ollama returned HTTP {response.status_code}.")
-            result = response.json()
+        if current_operation.get() is not None:
+            response = cancellable_request(method, OLLAMA_BASE + route, json=payload, timeout=timeout)
+        else:
+            with local_session() as session:
+                response = session.request(
+                    method, OLLAMA_BASE + route, json=payload, timeout=timeout,
+                    allow_redirects=False,
+                )
+        response.raise_for_status()
+        if response.status_code != 200:
+            raise ModelRegistryError(f"Ollama returned HTTP {response.status_code}.")
+        result = response.json()
         if not isinstance(result, dict):
             raise ModelRegistryError("Unexpected Ollama response format.")
         if result.get("error"):

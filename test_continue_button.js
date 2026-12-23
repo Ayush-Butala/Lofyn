@@ -31,6 +31,8 @@ const wait=()=>new Promise(r=>setTimeout(r,25));
 let conversations=[{id:1,title:"Reports"}],folders=[{id:"f1",folder_name:"Reports",status:"ready"}],documents=[{id:"d1",filename:"alpha.txt",folder_id:"f1",status:"ready"}];
 let history=[{role:"user",content:"Previous question"},{role:"assistant",content:"Previous answer",analysis:null}],submits=[],requests=[];
 let modelOffline=false,docsOffline=false;
+let reservationCounter=0,holdChat=false,cancelCurrent=null;
+let holdUpload=false,cancelUpload=null,uploadCalls=0;
 const limitNotice="\n\n**Response notice:** The response reached its generation limit. Ask me to continue from the last point, or ask a more specific question.";
 let nextAnswer="Partial result."+limitNotice;
 const snapshot={operation:"comparison",strategy:"targeted_retrieval",sources:[{source_id:"D1",source_name:"alpha.txt"}],document_count:1,coverage:{selected_documents:1,contributing_documents:1,semantic_coverage_verified:false}};
@@ -42,9 +44,28 @@ global.fetch=async (path,options={})=>{
  else if(path==="/api/conversations/1/messages")data={messages:history};
  else if(path==="/api/conversations/1"&&method==="PATCH"){let title=JSON.parse(options.body).title;conversations[0]={...conversations[0],title};data={conversation:conversations[0]};}
  else if(path==="/api/conversations/1"&&method==="DELETE"){conversations=[];data={deleted:true};}
+ else if(path==="/api/operations"&&method==="POST")data={id:"op"+(++reservationCounter)};
+ else if(path.startsWith("/api/operations/")&&path.endsWith("/cancel")){
+   if(cancelCurrent){cancelCurrent();cancelCurrent=null;}
+   if(cancelUpload){cancelUpload();cancelUpload=null;}
+   data={status:"stopping"};
+ }
+ else if(path.startsWith("/api/operations/"))data={status:"running",progress:"Embedding batch 1/3"};
+ else if(path.endsWith("/documents")&&method==="POST"){
+   uploadCalls++;
+   if(holdUpload){await new Promise(resolve=>cancelUpload=resolve);return {ok:false,status:409,json:async()=>({detail:"Operation cancelled."})};}
+   data={success:true};
+ }
  else if(path.endsWith("/documents")){if(docsOffline)return {ok:false,status:500,json:async()=>({detail:"Documents unavailable"})};data={documents};}
  else if(path.endsWith("/folders"))data={folders};
- else if(path==="/api/chat"){let payload=JSON.parse(options.body);submits.push(payload);history.push({role:"user",content:payload.message},{role:"assistant",content:nextAnswer,analysis:null});data={conversation_id:1,response:nextAnswer,analysis:null};}
+ else if(path==="/api/chat"){
+   let payload=JSON.parse(options.body);submits.push(payload);
+   assert.ok(options.headers.get("X-Lofyn-Operation"));
+   history.push({role:"user",content:payload.message});
+   if(holdChat){await new Promise(resolve=>cancelCurrent=resolve);return {ok:false,status:409,json:async()=>({detail:"Operation cancelled."})};}
+   history.push({role:"assistant",content:nextAnswer,analysis:null});
+   data={conversation_id:1,response:nextAnswer,analysis:null};
+ }
  else throw Error("Unexpected "+path+" "+method);
  return {ok:true,json:async()=>JSON.parse(JSON.stringify(data))};
 };
@@ -88,6 +109,28 @@ async function main(){
  check("Failed document load disables continuation",buttons().length===1&&buttons()[0].disabled);
  docsOffline=false;await ids["refresh-docs"].emit("click");await wait();
  check("Document recovery re-enables continuation",!buttons()[0].disabled);
- console.log("ALL "+checks+" CONTINUE BUTTON CHECKS PASSED (mock DOM/HTTP)");
+ check("Stop hidden while idle",ids["stop-button"].hidden);
+ holdChat=true;ids["message-input"].value="Long chat";
+ const chat=ids["chat-form"].emit("submit");await wait();
+ check("Stop displayed during chat",!ids["stop-button"].hidden&&ids["stop-button"].textContent==="Stop generating");
+ check("Send hidden while running",ids["send-button"].hidden);
+ await ids["stop-button"].emit("click");await chat;await wait();
+ check("Stop sent to backend",requests.some(([url])=>url.endsWith("/cancel")));
+ check("Stop hidden and Send available after cleanup",ids["stop-button"].hidden&&!ids["send-button"].hidden&&!ids["send-button"].disabled);
+ check("No cancelled assistant persisted",history.at(-1).role==="user");
+ check("Cancelled question returned to draft",ids["message-input"].value==="Long chat");
+ holdChat=false;nextAnswer="New answer";ids["message-input"].value="New question";
+ await ids["chat-form"].emit("submit");await wait();
+ check("New chat succeeds after stop",history.at(-1).content==="New answer");
+ holdUpload=true;
+ ids["files-input"].files=[new File(["one"],"a.txt"),new File(["two"],"b.txt")];
+ await ids["files-input"].emit("change");
+ ids["upload-dialog"].returnValue="confirm";await ids["upload-dialog"].emit("close");await wait();
+ check("Cancel indexing displayed during file upload",ids["stop-button"].textContent==="Cancel indexing"&&!ids["stop-button"].hidden);
+ await ids["stop-button"].emit("click");await wait();
+ check("Remaining selected files not submitted after cancel",uploadCalls===1);
+ check("File list refreshed and chat unlocked",ids["stop-button"].hidden&&!ids["send-button"].disabled);
+ console.log("ALL "+checks+" CONTINUE AND STOP BUTTON CHECKS PASSED (mock DOM/HTTP)");
+ await ids["dismiss-notice"].emit("click");
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

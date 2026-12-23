@@ -215,3 +215,9 @@ dialog::backdrop {background:#101b16a0}
 @media(max-width:460px){.topbar{gap:5px;padding:8px}.topbar-actions{gap:5px}.model-picker select{max-width:125px}.topbar-actions .secondary-btn{padding:6px}.chat-title-wrap h1{font-size:13px}.scope-label{font-size:10px}.chat-inner{padding:20px 13px}.composer-wrap{padding:7px 10px}.welcome{margin:20px auto}.suggestion{padding:10px}.message.user{max-width:93%}}
 @media(hover:none){.rename-chat,.delete-chat{visibility:visible}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+/* Only the running operation can be stopped; normal controls unlock after cleanup. */
+.stop-operation {color:var(--danger);border-color:var(--danger);flex-shrink:0;white-space:nowrap;}
+.stop-operation[hidden],#send-button[hidden] {display:none!important;}
+#busy-indicator {overflow-wrap:anywhere;text-align:right;}
+.file-status.cancelled {color:var(--warn);}

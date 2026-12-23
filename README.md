@@ -43,6 +43,8 @@ Originally developed as **AyushAI**, the project was renamed to Lofyn for its pu
 - Use source references and analysis details when available, with warnings when evidence or citations are incomplete.
 - Copy complete responses or individual code blocks, and display formatted answers with tables, lists and code.
 - Resume a truncated chat response with **Continue generating** when its generation-limit notice appears. Adaptive generation budgeting allows up to 2,048 output tokens when context space permits.
+- Stop an ongoing response or cancel document and folder indexing without having to force-close the application during normal cancellable work.
+- View indexing progress and retain successfully indexed files when an operation is cancelled.
 - Work in a standalone Windows desktop window with light, dark and system appearance settings. A manual local-browser setup is also available to try on macOS and Linux (experimental).
 - Continue normal supported workflows offline after the required software and models are available locally.
 
@@ -92,9 +94,18 @@ Lofyn does not claim better accuracy or speed than every other AI assistant. Hos
 
 ## Release status
 
-**v0.1.1 — adaptive response length and continuation update (December 21, 2026).**
+**v0.1.2 — Cancellation & Responsiveness Update (December 23, 2026).**
 
-This update increases the available chat generation budget without enlarging the configured context window, and introduces a Continue generating button for truncated responses. See the [changelog](#changelog) and [update instructions](#updating-lofyn).
+This release addresses feedback from early users who wanted more control when local models or document indexing took a long time.
+
+- **Stop generating** interrupts active chat and document analysis requests.
+- **Cancel indexing** stops an upload/indexing operation while preserving files that have already been indexed.
+- **Live indexing status** shows the current file, processing stage or embedding batch, when available.
+- **Safer desktop shutdown** requests cancellation of active work before closing Lofyn's own backend, without terminating the shared Ollama engine.
+
+The v0.1.1 adaptive response budget and **Continue generating** remain available. All 80 tests and 11 subtests in the targeted Windows regression run passed, and the development machine's manual cancellation and recovery checks were completed successfully.
+
+Already using Lofyn? See the [update instructions](#updating-lofyn). For the full change history, see the [changelog](#changelog).
 
 The desktop application, local chat, model switching, file/folder upload, conversation persistence, taskbar branding and offline operation were exercised on Windows 11 x64. The development/test machine used an Intel Core i5-1135G7 processor, Intel Iris Xe integrated graphics and approximately 12 GB RAM (11.65 GiB detected). The primary evaluated chat model is `qwen2.5:3b`.
 
@@ -261,7 +272,7 @@ python -m pip install --upgrade pip
 Install the browser-mode backend packages:
 
 ```bash
-python -m pip install -c requirements.txt fastapi uvicorn pydantic requests numpy chromadb onnxruntime pymupdf python-docx python-pptx openpyxl python-multipart rank-bm25
+python -m pip install -c requirements.txt fastapi uvicorn pydantic requests httpx numpy chromadb onnxruntime pymupdf python-docx python-pptx openpyxl python-multipart rank-bm25
 python -m pip check
 ```
 
@@ -311,7 +322,9 @@ If the backend fails to start, check the terminal error and report the operating
 
 ## Updating Lofyn
 
-These instructions update an existing **v0.1.0 source installation to v0.1.1** on the same computer. This update changes application source files only. You do not need to reinstall Python, Ollama, Python packages, AI models or the Windows desktop shortcut.
+These instructions update an existing **v0.1.0 or v0.1.1 source installation to v0.1.2** on the same computer. They preserve your existing workspace rather than creating a second installation. You do not need to reinstall Python, Ollama, download models again or recreate the Windows desktop shortcut.
+
+The full Windows environment already includes HTTPX. If you previously installed only the minimal macOS/Linux browser dependencies, activate your existing virtual environment and run `python -m pip install -c requirements.txt httpx` after copying or pulling the updated source.
 
 **Before updating:** close Lofyn and stop any manually started backend. Back up the project's `data/` folder to a safe location. If you have made personal source-code changes, back those up as well.
 
@@ -324,14 +337,14 @@ git status
 git pull origin main
 ```
 
-Run the pull when your working tree is clean; if Git reports local modifications or conflicts, preserve and resolve them before proceeding. Reopen Lofyn using your existing launch method.
+Run the pull when your working tree is clean; if Git reports local modifications or conflicts, preserve and resolve them before proceeding. After the update, reopen Lofyn using your existing launch method.
 
 ### If you downloaded the ZIP
 
 1. [Download the latest ZIP](https://github.com/Ayush-Butala/Lofyn/archive/refs/heads/main.zip).
 2. Extract it into a **separate temporary folder**, not over your existing installation.
-3. Open the newly extracted project and copy its `backend/` and `frontend/` folders into your existing Lofyn project folder. Merge the folders and replace the matching source files when prompted.
-4. If you want the updated documentation and tests as well, copy `README.md`, `test_adaptive_generation_budget.py`, `test_continue_button.py` and `test_continue_button.js` from the new download.
+3. Open the newly extracted project and copy its `backend/`, `frontend/` and `launcher/` folders into your existing Lofyn project folder. Merge the folders and replace the matching source files when prompted.
+4. Copy the updated `README.md` and `requirements.txt` into the existing project folder. If you want to run the regression tests, also copy the test files from the new download (including `test_operation_cancellation.py`, `test_cancellation_integration.py` and `test_continue_button.js`).
 5. Launch Lofyn from your original shortcut on Windows or restart your local browser server on macOS/Linux.
 
 Do not delete or replace the entire original project folder, `data/` or `.venv/`. Your conversations, attached document copies and indexes remain in the existing project data directory; Ollama models are stored separately.
@@ -346,6 +359,8 @@ Future updates may change dependencies, storage or installer files, so always re
 
 Start a conversation, choose an available chat model from the model selector, and type a question. Use the sidebar to find, rename or reopen saved conversations. Copy a response with **Copy response**, or copy a code block separately.
 
+**Stopping work:** while a response is being prepared, click **Stop generating**. Lofyn cancels the active request and unlocks chat after cleanup. If the question was already saved, it remains in history; unfinished answers are not saved as complete responses. The draft is restored where possible.
+
 **Long responses:** when the latest answer in a conversation is marked with the generation-limit notice, click **Continue generating** to request the next part using the selected model and document scope. Keep the original scope selected for the best continuity. The previous answer stays saved; the continuation is a separate chat response. If it reaches the limit again, the button can appear again. The button is not shown for normally completed answers or older turns. It also remains available when reopening a conversation whose latest response has the recognized notice.
 
 Adaptive generation budgeting can use spare space in the existing 4,096-token context window for up to 2,048 output tokens on the general/exact/hybrid chat path. Full-document and multi-document analysis use separate generation strategies and budgets.
@@ -353,12 +368,18 @@ Adaptive generation budgeting can use spare space in the existing 4,096-token co
 ### Documents and folders
 
 1. Start or open a conversation.
-2. Use **Files** or **Folder** to attach content, and wait until indexing finishes.
+2. Use **Files** or **Folder** to attach content. Follow the indexing status and wait for the files you need to become ready.
 3. Choose a search scope in the Documents panel if you want to restrict the evidence.
 4. Ask a specific question. For example: “Explain page 3 of the report”, “Compare annual revenue in both reports”, or “How do main.py and utils.py work together?”
 5. Inspect source/analysis information when available. A citation warning or partial coverage warning means the answer needs additional verification.
 
 Examples tested include text-based PDFs, plain text, Markdown and Python project files. The backend checks eligible file types and upload limits; extraction support varies by format and content.
+
+**Cancelling indexing:** click **Cancel indexing** during an upload or indexing operation. Successfully indexed files remain available. A file interrupted after registration is marked cancelled (or failed if cleanup fails); remove that file from the workspace and upload it again when ready. Unstarted files in a cancelled folder are not indexed. The status shows the current file, stage or embedding batch when available.
+
+### Closing Lofyn during active work
+
+Close the Windows desktop window normally. Lofyn requests cancellation of its active chat or indexing operations, finishes necessary cleanup and shuts down its own backend. The shared Ollama engine stays running for other applications. A native parsing or database operation may need to reach a safe stopping point first; shutdown is not guaranteed to be instantaneous.
 
 ### Changing or adding models
 
@@ -448,6 +469,8 @@ FastAPI backend (local HTTP)
 Recent complete conversation turns are selected within an estimated context budget. Follow-up resolution can retain the relevant topic and resolve some references to prior answers or documents. History is not unlimited model memory.
 
 From v0.1.1, general chat, exact retrieval and hybrid retrieval can expand the output budget using unused context while preserving selected evidence, selected conversation turns and the safety margin. For continuation, if the previous full turn cannot fit, the backend can try a bounded excerpt of the ending of the previous answer. Saved history is not shortened by this process.
+
+From v0.1.2, active chat and indexing requests are tracked by a cancellation registry. The frontend sends a stop request for the active operation; cooperative checkpoints and cancellable HTTP transport allow the backend to interrupt work without killing the shared Ollama service. Completed indexing work is retained, while interrupted files are not marked ready.
 
 ## Technology stack
 
@@ -548,20 +571,33 @@ Stop the Lofyn server with Ctrl+C. Back up `data/` and any personal files you wa
 
 - Output accuracy depends on the selected model and retrieved evidence. Models may hallucinate, miscalculate, repeat themselves, omit citations or produce incorrect code; verify important answers.
 - Limited context windows mean large documents may need staged analysis and older chat turns may be excluded. Coverage and citation diagnostics are not independent verification of correctness or exhaustive semantic analysis.
+- Cancellation is cooperative: network requests are interrupted, but native file parsing, database writes and cleanup must reach a safe stopping point. Closing may therefore still take some time. An operation that has already committed can complete before a stop request arrives. Lofyn does not forcibly stop the shared Ollama engine.
 - Output length is limited by the available context and generation budget. The v0.1.1 adaptive limit for the general/exact/hybrid chat path is up to 2,048 output tokens when space permits; it does not guarantee that every response can reach that length. Longer answers may need multiple continuations.
 - AI-generated continuations can repeat material, omit details or lose context in long conversations, particularly when only the ending of the previous answer fits. Document scope changes can also affect continuations. The separate full-document and multi-document pipelines are not covered by this adaptive chat budget.
 - This release focuses on supported text workflows. Scanned/image-only PDFs and graphical content may not be extractable without OCR or vision capability, which is not a supported workflow here.
 - Upload limits are 25 MiB per file and up to 100 eligible files / 100 MiB per folder (subject to file eligibility and resources).
 - CPU-only generation and large document analysis may take tens of seconds or longer depending on the machine, the model and the question. Model changes may incur loading time. No universal latency or accuracy guarantee is made.
 - Hardware recommendations are estimates. Installing a model does not establish that it will run well or that its capabilities are fully exposed by Lofyn.
-- Internet browsing, cloud features, autonomous external actions, and a cross-platform one-click installer are not part of the supported v0.1.1 workflow.
+- Internet browsing, cloud features, autonomous external actions, and a cross-platform one-click installer are not part of the supported v0.1.2 workflow.
 - The macOS and Linux manual local-browser setup is experimental, not a validated cross-platform release. Broader fresh-machine, model and platform testing is still needed.
 
 ## Testing and benchmarks
 
 Automated tests cover retrieval, context budgeting, citation normalization, multi-document coverage, follow-ups, database/workspace functionality and the Windows launcher/setup components. The last Windows launcher/model/setup regression suite reported **60 passing tests**. Static or mocked setup tests do not establish reliable fresh-machine installation; the graphical packaging remains experimental.
 
-For the v0.1.1 response-length and continuation update, the targeted Windows Python regression run reported **75 passing tests and 11 passing subtests** (two FastAPI deprecation warnings). The optional frontend test is runnable with `node test_continue_button.js`; Node.js is not required to use Lofyn. These tests do not establish end-to-end macOS/Linux compatibility.
+### v0.1.2 verification
+
+The targeted Windows regression run on December 23, 2026 reported **80 passing tests, 11 passing subtests and two non-blocking FastAPI deprecation warnings**. With the existing development virtual environment active and Lofyn closed, reproduce the run from the project root:
+
+```bash
+python -m pytest test_operation_cancellation.py test_cancellation_integration.py test_lofyn_launcher.py test_lofyn_desktop.py test_continue_button.py test_follow_up_integration.py -q
+```
+
+The cancellation tests exercise interruptible local HTTP requests, request-specific cancellation and cleanup, preservation of completed files during cancelled folder indexing, and continuation and launcher regressions. The optional frontend test can be run with `node test_continue_button.js`; Node.js is not a runtime dependency.
+
+Manual checks on the Windows development laptop also passed: stopping generation, sending another question after cancellation, cancelling document and folder indexing, retaining completed files, closing during work and reopening the workspace. These results do not establish universal shutdown latency, fresh-machine installation reliability or end-to-end macOS/Linux compatibility.
+
+The earlier v0.1.1 response-length and continuation regression run reported **75 passing tests and 11 passing subtests**.
 
 See [BENCHMARKS.md](docs/BENCHMARKS.md) for the reproducible benchmark method. In the initial single-run benchmark on the development laptop using `qwen2.5:3b`, all 12 API requests completed and all 12 expected factual checks passed. Conversation recall took 3.34 seconds, exact-page retrieval took 6.95 seconds, and targeted multi-document comparison took 36.93 seconds. Total measured benchmark wall time was 145.48 seconds. These are workload-specific observations for the original v0.1.0 configuration, not a general accuracy claim or measured v0.1.1 latency. Longer generation budgets may increase response times; updated benchmarks are planned.
 
@@ -576,6 +612,8 @@ See [BENCHMARKS.md](docs/BENCHMARKS.md) for the reproducible benchmark method. I
 | Models are slow or out of memory                 | Close memory-heavy applications, select a smaller model, or shorten the request.                                                                                                      |
 | Document answers are incomplete                  | Check indexing status and scope, ask for a specific section, and verify against the original file.                                                                                    |
 | A chat answer reaches its generation limit       | Click **Continue generating** on the latest truncated response, or ask a more specific question.                                                                                      |
+| Stop or Cancel is still waiting                  | Allow the current native parsing, database write or cleanup to reach a safe stopping point. Lofyn does not forcibly stop the shared engine.                                           |
+| An indexed file is marked cancelled or failed    | Remove the interrupted file and upload it again; files marked ready can still be used.                                                                                                |
 | A macOS/Linux dependency or startup error occurs | Confirm the compatible Python version and active virtual environment, check the terminal error, and report the OS and architecture. Do not run the Windows installer as a workaround. |
 
 ## Roadmap
@@ -586,6 +624,16 @@ See [BENCHMARKS.md](docs/BENCHMARKS.md) for the reproducible benchmark method. I
 - Updated benchmarks for adaptive generation, improved model management and portable storage workflow.
 
 ## Changelog
+
+### v0.1.2 — December 23, 2026
+
+- Added **Stop generating** for active chat and document analysis requests.
+- Added **Cancel indexing**, file/stage and embedding-batch progress, and preservation of completed files.
+- Added cooperative cancellation to the desktop shutdown workflow without terminating the shared Ollama service.
+- Added local HTTP cancellation and interrupted-operation regression tests.
+- Verified the targeted Windows regression suite (80 passing tests and 11 passing subtests), plus manual cancellation and workspace recovery checks.
+
+Special thanks to the early testers who reported long response times and indexing operations that were difficult to interrupt.
 
 ### v0.1.1 — December 21, 2026
 

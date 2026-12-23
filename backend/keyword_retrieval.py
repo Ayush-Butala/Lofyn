@@ -1,3 +1,4 @@
+from backend.operations import check_cancelled
 import re
 from rank_bm25 import BM25Plus
 
@@ -28,6 +29,7 @@ def tokenize_text(text: str) -> list[str]:
     for word in words:
 
         # Preserve the complete original word or identifier.
+        check_cancelled()
         normalized_word = word.lower()
         tokens.append(normalized_word)
 
@@ -36,6 +38,7 @@ def tokenize_text(text: str) -> list[str]:
 
         for part in parts:
 
+            check_cancelled()
             if not part:
                 continue
 
@@ -54,6 +57,7 @@ def tokenize_text(text: str) -> list[str]:
 
             for subword in separated.split():
 
+                check_cancelled()
                 subword = subword.lower()
 
                 if subword != normalized_word:
@@ -85,6 +89,7 @@ def retrieve_keyword_chunks(
 
     for chunk in chunks:
 
+        check_cancelled()
         searchable_text = " ".join([
             chunk.get("filename") or "",
             chunk.get("relative_path") or "",
@@ -115,6 +120,7 @@ def retrieve_keyword_chunks(
     ):
 
         # Ignore chunks without matching query terms.
+        check_cancelled()
         if not set(query_tokens).intersection(tokens):
             continue
 

@@ -1,3 +1,4 @@
+from backend.operations import check_cancelled
 import re
 from pathlib import Path
 
@@ -45,6 +46,7 @@ def detect_requested_file_types(
 
     for phrase, extensions in DOCUMENT_TYPE_PATTERNS.items():
 
+        check_cancelled()
         pattern = (
             r"\b"
             + re.escape(phrase)
@@ -301,6 +303,7 @@ def prepare_document_sections(
     # Extract each structural section
     for index, match in enumerate(matches):
 
+        check_cancelled()
         start = match.start()
 
         # Preserve leading whitespace when there is
@@ -432,6 +435,7 @@ def split_text_by_token_budget(
 
     while start < len(text):
 
+        check_cancelled()
         remaining = text[start:]
 
         if estimate_tokens(remaining) <= max_tokens:
@@ -449,6 +453,7 @@ def split_text_by_token_budget(
 
         while low <= high:
 
+            check_cancelled()
             middle = (low + high) // 2
 
             candidate = remaining[:middle]
@@ -477,6 +482,7 @@ def split_text_by_token_budget(
 
         for separator in ("\n\n", "\n", " "):
 
+            check_cancelled()
             boundary = candidate.rfind(separator)
 
             if boundary >= minimum_boundary:
@@ -515,6 +521,7 @@ def split_oversized_section(
         start=1
     ):
 
+        check_cancelled()
         results.append({
             **section,
 
@@ -552,6 +559,7 @@ def create_document_batches(
     # Split sections that cannot fit individually.
     for section in sections:
 
+        check_cancelled()
         parts = split_oversized_section(
             section,
             max_tokens
@@ -604,6 +612,7 @@ def create_document_batches(
     # Group consecutive sections.
     for section in prepared_sections:
 
+        check_cancelled()
         section_tokens = estimate_tokens(
             section["text"]
         )

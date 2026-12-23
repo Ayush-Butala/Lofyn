@@ -1,3 +1,4 @@
+from backend.operations import check_cancelled, OperationCancelled
 import re
 from enum import Enum
 from backend.reference_detector import detect_file_references
@@ -425,6 +426,7 @@ def detect_multi_document_types(
 
     for phrase, extensions in DOCUMENT_TYPE_PATTERNS.items():
 
+        check_cancelled()
         pattern = (
             r"\b"
             + re.escape(phrase)
@@ -519,6 +521,7 @@ def detect_unmatched_file_references(
 
     for reference in known_references:
 
+        check_cancelled()
         pattern = (
             r"(?<![\w./-])"
             + re.escape(reference)
@@ -539,6 +542,7 @@ def detect_unmatched_file_references(
         flags=re.IGNORECASE
     ):
 
+        check_cancelled()
         filename = match.group(0)
 
         if filename not in unmatched:
@@ -609,6 +613,7 @@ def resolve_multi_documents(
 
     for reference in references:
 
+        check_cancelled()
         grouped_references.setdefault(
             reference["reference"],
             set()
@@ -835,8 +840,10 @@ def detect_multi_document_operation(
         MULTI_DOCUMENT_OPERATION_PATTERNS.items()
     ):
 
+        check_cancelled()
         for pattern in patterns:
 
+            check_cancelled()
             if re.search(pattern, normalized):
 
                 return operation
@@ -916,6 +923,7 @@ def estimate_multi_document_tokens(
 
     for document in documents:
 
+        check_cancelled()
         text = document.get("text", "")
 
         if not isinstance(text, str) or not text.strip():
@@ -1216,6 +1224,7 @@ def load_multi_documents(
 
     for document in documents:
 
+        check_cancelled()
         source_name = (
             document.get("relative_path")
             or document.get("filename")
@@ -1232,6 +1241,8 @@ def load_multi_documents(
                 loaded_document
             )
 
+        except OperationCancelled:
+            raise
         except Exception as error:
 
             failed_documents.append({
@@ -1309,6 +1320,7 @@ def build_multi_document_sources(
         start=1
     ):
 
+        check_cancelled()
         document_id = document.get("document_id")
 
         if not document_id:
@@ -1378,6 +1390,7 @@ def build_multi_document_direct_messages(
         sources
     ):
 
+        check_cancelled()
         text = document.get("text", "")
 
         if not isinstance(text, str) or not text.strip():
@@ -1527,6 +1540,7 @@ def analyze_multi_documents_direct(
 
     for source in sources:
 
+        check_cancelled()
         print(
             source["source_id"],
             source["source_name"]
@@ -1671,6 +1685,7 @@ def filter_focused_evidence(
 
     for chunk in chunks[1:]:
 
+        check_cancelled()
         score = chunk.get("rrf_score")
         distance = chunk.get("distance")
 
@@ -1726,6 +1741,7 @@ def select_multi_document_evidence(
     for chunk in chunks:
 
         # Prevent cross-document evidence contamination.
+        check_cancelled()
         if chunk.get("document_id") != document_id:
             rejected_chunks += 1
             continue
@@ -1844,6 +1860,7 @@ def retrieve_multi_document_evidence(
         allocations
     ):
 
+        check_cancelled()
         document_id = source["document_id"]
 
         try:
@@ -1857,6 +1874,8 @@ def retrieve_multi_document_evidence(
                 n_results=chunks_per_document
             )
 
+        except OperationCancelled:
+            raise
         except Exception as error:
 
             document_results.append({
@@ -2027,6 +2046,7 @@ def build_multi_document_targeted_messages(
 
     for document in document_results:
 
+        check_cancelled()
         source_id = document["source_id"]
 
         source_name = document["source_name"]
@@ -2046,6 +2066,7 @@ def build_multi_document_targeted_messages(
                 start=1
             ):
 
+                check_cancelled()
                 lines.append(
                     f"\nEvidence excerpt {index}:"
                 )
@@ -2549,6 +2570,7 @@ def analyze_multi_documents_individually(
         start=1
     ):
 
+        check_cancelled()
         print("\n" + "-" * 60)
 
         print(
@@ -2578,6 +2600,8 @@ def analyze_multi_documents_individually(
                 output_tokens=output_tokens
             )
 
+        except OperationCancelled:
+            raise
         except Exception as error:
 
             document_results.append({
@@ -2631,6 +2655,7 @@ def analyze_multi_documents_individually(
 
         for warning in result.get("warnings", []):
 
+            check_cancelled()
             warnings.append(
                 f"{source['source_id']}: {warning}"
             )
@@ -2782,6 +2807,7 @@ def build_multi_document_source_manifest(
 
     for document in document_results:
 
+        check_cancelled()
         source_id = document.get("source_id")
 
         source_name = document.get("source_name")
@@ -2822,6 +2848,7 @@ def prepare_multi_document_findings(
 
     for document in document_results:
 
+        check_cancelled()
         if document.get("status") == "analysis_failed":
             continue
 
@@ -2906,6 +2933,7 @@ def build_multi_document_synthesis_messages(
 
     for item in findings:
 
+        check_cancelled()
         source_id = item["source_id"]
 
         if source_id not in valid_sources:
@@ -3307,6 +3335,8 @@ def compress_multi_document_finding(
             output_tokens=target_tokens
         )
 
+    except OperationCancelled:
+        raise
     except Exception as error:
 
         unchanged_result["compression_attempted"] = True
@@ -3459,6 +3489,7 @@ def fit_multi_document_findings_to_context(
 
     while True:
 
+        check_cancelled()
         messages = build_multi_document_synthesis_messages(
             question=question,
             individual_result=individual_result,
@@ -3662,6 +3693,7 @@ def build_multi_document_fallback_answer(
 
     for document in individual_result["document_results"]:
 
+        check_cancelled()
         source_id = document["source_id"]
         source_name = document["source_name"]
         status = document["status"]
@@ -3872,6 +3904,8 @@ def synthesize_multi_document_findings(
             output_tokens=output_tokens
         )
 
+    except OperationCancelled:
+        raise
     except Exception as error:
 
         return fallback(
@@ -3951,6 +3985,7 @@ def synthesize_multi_document_findings(
         ]
 
         for item in findings:
+            check_cancelled()
             if item["source_id"] not in uncited_source_ids:
                 continue
 

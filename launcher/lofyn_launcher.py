@@ -222,6 +222,8 @@ class Runtime:
             self.check_cancelled()
             self.emit("starting", "Starting Lofyn backend...")
             import uvicorn
+            from backend.operations import registry
+            registry.reopen()
             # Disable reload/workers: our single local server is owned by this window.
             self.server = uvicorn.Server(uvicorn.Config(
                 "backend.api:app", host="127.0.0.1", port=8000,
@@ -257,6 +259,8 @@ class Runtime:
     def request_stop(self):
         self.cancel.set()
         if self.server is not None:
+            from backend.operations import registry
+            registry.shutdown()
             self.server.should_exit = True
 
     def stopped(self):

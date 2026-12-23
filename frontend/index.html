@@ -6,9 +6,9 @@
   <meta name="color-scheme" content="light dark">
   <title>Lofyn — Workspace</title>
   <link rel="icon" href="/static/lofyn.ico" type="image/x-icon">
-  <link rel="stylesheet" href="/static/style.css?v=continue-1">
+  <link rel="stylesheet" href="/static/style.css?v=cancel-1">
   <script src="/static/markdown.js?v=23.2" defer></script>
-  <script src="/static/app.js?v=continue-1" defer></script>
+  <script src="/static/app.js?v=cancel-1" defer></script>
 </head>
 <body>
   <div class="app">
@@ -59,7 +59,7 @@
         <form id="chat-form" class="composer">
           <div class="composer-scope"><span id="composer-scope">All files in this conversation</span><span id="busy-indicator" role="status" hidden></span></div>
           <textarea id="message-input" maxlength="20000" rows="2" placeholder="Ask anything…" aria-label="Message" required data-lock></textarea>
-          <div class="composer-footer"><div class="composer-tools"><button id="attach-files" class="secondary-btn small" type="button" data-lock><span aria-hidden="true">+</span> Files</button><button id="attach-folder" class="secondary-btn small" type="button" data-lock><span aria-hidden="true">+</span> Folder</button><small class="keyboard-hint">Shift + Enter for a new line</small></div><button id="send-button" class="primary-btn send" type="submit" data-lock aria-label="Send message"><span>Send</span> <span aria-hidden="true">↑</span></button></div>
+          <div class="composer-footer"><div class="composer-tools"><button id="attach-files" class="secondary-btn small" type="button" data-lock><span aria-hidden="true">+</span> Files</button><button id="attach-folder" class="secondary-btn small" type="button" data-lock><span aria-hidden="true">+</span> Folder</button><small class="keyboard-hint">Shift + Enter for a new line</small></div><button id="stop-button" class="secondary-btn stop-operation" type="button" hidden>Stop generating</button><button id="send-button" class="primary-btn send" type="submit" data-lock aria-label="Send message"><span>Send</span> <span aria-hidden="true">↑</span></button></div>
         </form>
         <small class="disclaimer">AI can make mistakes. Check important answers and sources.</small>
       </div>

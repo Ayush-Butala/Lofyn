@@ -1,3 +1,4 @@
+from backend.operations import check_cancelled
 import pymupdf
 from pathlib import Path
 import json
@@ -42,6 +43,7 @@ def extract_pdf_text(file_path):
 
     with pymupdf.open(file_path) as pdf:
         for page_number, page in enumerate(pdf, start=1):
+            check_cancelled()
             page_text = page.get_text()
 
             if page_text.strip():
@@ -71,13 +73,16 @@ def extract_docx_text(file_path):
     extracted_text = []
 
     for paragraph in document.paragraphs:
+        check_cancelled()
         if paragraph.text.strip():
             extracted_text.append(paragraph.text)
 
     for table_number, table in enumerate(document.tables, start=1):
+        check_cancelled()
         extracted_text.append(f"\n[Table {table_number}]")
 
         for row in table.rows:
+            check_cancelled()
             values = [cell.text for cell in row.cells]
             extracted_text.append(" | ".join(values))
 
@@ -91,15 +96,18 @@ def extract_pptx_text(file_path):
     for slide_number, slide in enumerate(
         presentation.slides, start=1
     ):
+        check_cancelled()
         extracted_text.append(f"\n[Slide {slide_number}]")
 
         for shape in slide.shapes:
+            check_cancelled()
             if shape.has_text_frame:
                 if shape.text.strip():
                     extracted_text.append(shape.text)
 
             if shape.has_table:
                 for row in shape.table.rows:
+                    check_cancelled()
                     values = [cell.text for cell in row.cells]
                     extracted_text.append(" | ".join(values))
 
@@ -116,12 +124,14 @@ def extract_xlsx_text(file_path):
 
     try:
         for sheet in workbook.worksheets:
+            check_cancelled()
             extracted_text.append(f"\n[Sheet: {sheet.title}]")
 
             for row_number, row in enumerate(
                 sheet.iter_rows(values_only=True),
                 start=1
             ):
+                check_cancelled()
                 if all(value is None for value in row):
                     continue
 
@@ -150,6 +160,7 @@ def extract_ipynb_text(file_path):
         notebook.get("cells", []),
         start=1
     ):
+        check_cancelled()
         cell_type = cell.get("cell_type", "unknown")
         source = cell.get("source", "")
 
